@@ -1837,7 +1837,9 @@ class _DetailRaterState extends State<_DetailRater> {
     messenger.showSnackBar(
       SnackBar(
         content: const Text('Rating cleared'),
-        duration: const Duration(seconds: 4),
+        duration: const Duration(seconds: 3),
+        // Flutter keeps snackbars with an action until tapped away.
+        persist: false,
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () => widget.db.restoreShotRate(before),

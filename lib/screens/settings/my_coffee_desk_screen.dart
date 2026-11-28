@@ -912,6 +912,9 @@ class _GearDetail extends StatelessWidget {
           ..showSnackBar(
             SnackBar(
               content: Text('$b fitted — set its zero point?'),
+              duration: const Duration(seconds: 3),
+              // Flutter keeps snackbars with an action until tapped away.
+              persist: false,
               action: SnackBarAction(
                 label: 'Set',
                 onPressed: () => showGrinderDialog(context, grinder: g),

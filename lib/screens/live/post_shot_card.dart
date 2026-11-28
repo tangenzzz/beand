@@ -110,7 +110,9 @@ class _PostShotCardState extends State<PostShotCard> {
     messenger.showSnackBar(
       SnackBar(
         content: const Text('Saved'),
-        duration: const Duration(seconds: 4),
+        duration: const Duration(seconds: 3),
+        // Flutter keeps snackbars with an action until tapped away.
+        persist: false,
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () {
