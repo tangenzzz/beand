@@ -13,6 +13,7 @@ import 'package:beand/services/brew_recipe_store.dart';
 import 'package:beand/services/meticulous_socket_service.dart';
 import 'package:beand/theme/app_theme.dart';
 import 'package:beand/widgets/gaggimate_icons.dart';
+import 'package:beand/widgets/machine_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -147,6 +148,21 @@ void main() {
     // GaggiMate shows its wordmark instead of the text.
     expect(find.byType(GaggiMateWordmark), findsOneWidget);
     expect(find.text('Pour Over'), findsNothing);
+  });
+
+  testWidgets('every Home view carries its History badge', (tester) async {
+    final settings = AppSettings();
+    await tester.pumpWidget(wrap(settings, const HomeSettingsScreen()));
+    final badges = tester
+        .widgetList<MachineBadge>(find.byType(MachineBadge))
+        .map((b) => b.glyph)
+        .toList();
+    expect(badges, [
+      MachineGlyph.letterM,
+      MachineGlyph.gaggiMate,
+      MachineGlyph.v60,
+      MachineGlyph.portafilter,
+    ]);
   });
 
   testWidgets('Espresso: display name, empty resets', (tester) async {

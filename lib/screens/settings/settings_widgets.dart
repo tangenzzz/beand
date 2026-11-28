@@ -261,6 +261,7 @@ class SettingsSwitchRow extends StatelessWidget {
   const SettingsSwitchRow({
     super.key,
     this.icon,
+    this.iconWidget,
     required this.title,
     this.titleWidget,
     this.info,
@@ -270,6 +271,9 @@ class SettingsSwitchRow extends StatelessWidget {
   });
 
   final IconData? icon;
+
+  /// A custom icon instead of [icon] (as in [SettingsRow]).
+  final Widget? iconWidget;
   final String title;
 
   /// Shown in place of [title], e.g. a wordmark.
@@ -288,8 +292,14 @@ class SettingsSwitchRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(AppSpacing.dividerInset, 4, 8, 4),
       child: Row(
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: 20, color: context.colors.textSecondary),
+          if (icon != null || iconWidget != null) ...[
+            IconTheme.merge(
+              data: IconThemeData(
+                color: context.colors.textSecondary,
+                size: 20,
+              ),
+              child: iconWidget ?? Icon(icon),
+            ),
             const SizedBox(width: 14),
           ],
           Expanded(
