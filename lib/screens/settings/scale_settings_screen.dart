@@ -379,6 +379,18 @@ class _ScaleConnectionCardState extends State<ScaleConnectionCard> {
                   style: TextStyle(color: colors.textTertiary, fontSize: 12),
                 ),
               ),
+            if (scale.reportsFlow) ...[
+              const SizedBox(height: 8),
+              SettingsSwitchRow(
+                key: const ValueKey('scale-flow-from-scale'),
+                title: 'Flow from the scale',
+                info:
+                    'Off: bean\'d works out the flow from the weight. On: the '
+                    'scale\'s own flow. Compare both first (Log raw packets).',
+                value: scale.flowFromScale,
+                onChanged: scale.setFlowFromScale,
+              ),
+            ],
           ],
           if (scale.isMachineScale) ...[
             const SizedBox(height: 12),
@@ -474,9 +486,21 @@ class _ScaleConnectionCardState extends State<ScaleConnectionCard> {
             if (others.isEmpty) _hint(context, known.isNotEmpty),
             const SizedBox(height: 4),
             Text(
-              'Supported: Acaia, Decent and Bookoo scales. Close other apps '
-              'that use the scale first.',
+              'Supported: Acaia, Decent, Bookoo, DiFluid, Varia AKU, Eureka '
+              'Precisa / Solobarista and Timemore (Dot, Basic with '
+              'Bluetooth). Close other apps that use the scale first. '
+              'Timemore: put it into pairing mode for the first connect.',
               style: TextStyle(color: colors.textTertiary, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            SettingsSwitchRow(
+              key: const ValueKey('scale-log-raw'),
+              title: 'Log raw packets',
+              info:
+                  'Writes what the scale sends into Settings → About → '
+                  'Diagnostics log. For checking a new scale.',
+              value: scale.logRawFrames,
+              onChanged: scale.setLogRawFrames,
             ),
           ],
         ],

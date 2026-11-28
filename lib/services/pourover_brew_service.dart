@@ -681,7 +681,7 @@ class PourOverBrewService extends LiveShotService {
     final ms = r.at.difference(_startedAt!).inMilliseconds;
     _grams = math.max(0, r.grams);
     _flowEstimator.add(ms, _grams);
-    _flow = _flowEstimator.gramsPerSecond;
+    _flow = r.flow ?? _flowEstimator.gramsPerSecond;
 
     final reached = p.stepIndexFor(_grams);
     if (_phase == BrewState.pouring && reached > _stepIndex) {
@@ -800,7 +800,7 @@ class PourOverBrewService extends LiveShotService {
     final ms = r.at.difference(_startedAt!).inMilliseconds;
     _grams = math.max(0, r.grams);
     _flowEstimator.add(ms, _grams);
-    _flow = _flowEstimator.gramsPerSecond;
+    _flow = r.flow ?? _flowEstimator.gramsPerSecond;
     addReading(timeMs: ms, pressure: 0, flow: _flow, weight: _grams, stage: '');
     notifyListeners();
   }

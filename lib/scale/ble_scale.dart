@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -9,17 +10,29 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ble/radio_scan.dart';
+import '../models/brew_plan.dart' show FlowEstimator;
 import '../services/connection_log.dart';
 import 'acaia_driver.dart';
 import 'acaia_protocol.dart' show hexPacket;
 import 'bookoo_driver.dart';
 import 'brew_scale.dart';
 import 'decent_driver.dart';
+import 'difluid_driver.dart';
+import 'eureka_driver.dart';
 import 'scale_driver.dart';
+import 'timemore_driver.dart';
+import 'varia_driver.dart';
 
 const scaleLastDeviceIdPrefKey = 'scale.lastDeviceId';
 const scaleLastDeviceNamePrefKey = 'scale.lastDeviceName';
 const scaleKnownPrefKey = 'scale.known';
+
+/// Raw packets (hex) of every scale into the Diagnostics log — to check a
+/// new scale's protocol on real hardware. Off by default.
+const scaleLogRawPrefKey = 'scale.logRawFrames';
+
+/// Take the flow the scale works out itself (DiFluid) instead of the app's.
+const scaleFlowFromScalePrefKey = 'scale.flowFromScale';
 
 void _log(String message) {
   debugPrint('BleScale: $message');
@@ -38,13 +51,24 @@ String _modelOnly(String? name) {
 
 /// A Bluetooth scale via flutter_reactive_ble: scan, connect, reconnect and
 /// permissions are the same for every scale; what a scale speaks is in its
-/// [ScaleDriver] — Acaia (Lunar/Pearl, old and new firmware), Decent and
-/// Bookoo — picked by the name it advertises. Until 2026-10-21 this was
+/// [ScaleDriver] — Acaia (Lunar/Pearl, old and new firmware), Decent,
+/// Bookoo, DiFluid, Varia AKU, Eureka Precisa / Solobarista and Timemore —
+/// picked by the name it advertises. Until 2026-10-21 this was
 /// AcaiaScale; the Acaia steps moved unchanged into AcaiaDriver.
 class BleScale extends BrewScale {
   BleScale({FlutterReactiveBle? ble, List<ScaleDriver>? drivers})
     : _ble = ble ?? FlutterReactiveBle(),
-      _drivers = drivers ?? [AcaiaDriver(), DecentDriver(), BookooDriver()] {
+      _drivers =
+          drivers ??
+          [
+            AcaiaDriver(),
+            DecentDriver(),
+            BookooDriver(),
+            DifluidDriver(),
+            VariaDriver(),
+            EurekaDriver(),
+            TimemoreDriver(),
+          ] {
     unawaited(_loadRemembered());
   }
 
@@ -140,6 +164,8 @@ class BleScale extends BrewScale {
   Future<void> _loadRemembered() async {
     final prefs = await SharedPreferences.getInstance();
     _rememberedId = prefs.getString(scaleLastDeviceIdPrefKey);
+    _logRaw = prefs.getBool(scaleLogRawPrefKey) ?? false;
+    _flowFromScale = prefs.getBool(scaleFlowFromScalePrefKey) ?? false;
     final name = prefs.getString(scaleLastDeviceNamePrefKey);
     _deviceName ??= name;
     var known = const <KnownScale>[];
@@ -188,7 +214,42 @@ class BleScale extends BrewScale {
   }
 
   @override
-  String? get displayName => _customName ?? _deviceName;
+  String? get displayName =>
+      _customName ??
+      (_deviceName == null ? null : scaleModelName(_deviceName!));
+
+  bool _logRaw = false;
+  @override
+  bool get logRawFrames => _logRaw;
+
+  @override
+  Future<void> setLogRawFrames(bool on) async {
+    _logRaw = on;
+    _rawLogged = 0;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(scaleLogRawPrefKey, on);
+    _log('raw packet log ${on ? 'on' : 'off'}');
+  }
+
+  bool _flowFromScale = false;
+  @override
+  bool get flowFromScale => _flowFromScale;
+
+  @override
+  bool get reportsFlow => isConnected && (_driver?.reportsFlow ?? false);
+
+  double? _deviceFlow;
+  @override
+  double? get scaleFlow => _flowFromScale && isConnected ? _deviceFlow : null;
+
+  @override
+  Future<void> setFlowFromScale(bool on) async {
+    _flowFromScale = on;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(scaleFlowFromScalePrefKey, on);
+  }
 
   @override
   String get shortName => _customName ?? scaleShortName(_deviceName);
@@ -238,10 +299,20 @@ class BleScale extends BrewScale {
     await _ensurePermissions();
     await _waitForBluetooth();
     final seen = <String>{};
+    // A paired Timemore advertises without a name: known by its id, it
+    // keeps the name it had when the app first met it.
+    String? nameOf(DiscoveredDevice d) {
+      if (_driverFor(d.name) != null) return d.name;
+      final known = _known.where((k) => k.id == d.id).firstOrNull;
+      return known != null && _driverFor(known.name) != null
+          ? known.name
+          : null;
+    }
+
     yield* _radio
         .devices(timeout: timeout)
-        .where((d) => _driverFor(d.name) != null && seen.add(d.id))
-        .map((d) => ScaleCandidate(id: d.id, name: d.name, rssi: d.rssi));
+        .where((d) => nameOf(d) != null && seen.add(d.id))
+        .map((d) => ScaleCandidate(id: d.id, name: nameOf(d)!, rssi: d.rssi));
   }
 
   // ---- Connect --------------------------------------------------------
@@ -393,7 +464,10 @@ class BleScale extends BrewScale {
   }
 
   @override
-  Future<void> tare() => _send(_driver?.tare);
+  Future<void> tare() {
+    _driver?.onTare(_grams);
+    return _send(_driver?.tare);
+  }
 
   // Whether the scale's timer runs, for its start/stop button.
   bool _timerRunning = false;
@@ -606,14 +680,16 @@ class BleScale extends BrewScale {
     stillCurrent();
     final services = await _ble.getDiscoveredServices(id);
     stillCurrent();
-    for (final s in services) {
-      debugPrint(
-        'BleScale: service ${s.id} → '
-        '${s.characteristics.map((c) => '${c.id}'
-            '${c.isNotifiable ? ' N' : ''}${c.isIndicatable ? ' I' : ''}'
-            '${c.isWritableWithResponse ? ' W' : ''}'
-            '${c.isWritableWithoutResponse ? ' w' : ''}').join(', ')}',
-      );
+    final layout = [
+      for (final s in services)
+        'service ${_uuidLabel(s.id)} → '
+            '${s.characteristics.map((c) => '${_uuidLabel(c.id)}'
+                '${c.isNotifiable ? ' N' : ''}${c.isIndicatable ? ' I' : ''}'
+                '${c.isWritableWithResponse ? ' W' : ''}'
+                '${c.isWritableWithoutResponse ? ' w' : ''}').join(', ')}',
+    ];
+    for (final line in layout) {
+      debugPrint('BleScale: $line');
     }
     Characteristic? find(String uuid) {
       final want = Uuid.parse(uuid).expanded;
@@ -630,10 +706,12 @@ class BleScale extends BrewScale {
       throw _ScaleException('$_deviceName is not a supported scale.');
     }
     _driver = driver;
+    if (_logRaw) layout.forEach(_log);
     final ScaleChannels channels;
     try {
       channels = driver.pick(find);
     } on ScaleSetupException catch (e) {
+      if (driver.probesUnknown) await _probe(services, layout, session);
       throw _ScaleException(e.message);
     }
     final notify = channels.notify;
@@ -652,6 +730,9 @@ class BleScale extends BrewScale {
     _battery = null;
     _packets.clear();
     _packetCount = 0;
+    _rawLogged = 0;
+    _ownFlow.reset();
+    _deviceFlow = null;
     await _notifySub?.cancel();
     stillCurrent();
     _notifySub = notify.subscribe().listen(
@@ -665,10 +746,10 @@ class BleScale extends BrewScale {
 
     _lastPacket = DateTime.now();
     _heartbeat?.cancel();
-    final beat = driver.heartbeat;
-    if (beat != null) {
+    final beat = driver.keepAlive;
+    if (beat.isNotEmpty) {
       _heartbeat = Timer.periodic(driver.heartbeatPeriod, (_) {
-        _write(beat).catchError((Object e) {
+        _send(beat).catchError((Object e) {
           debugPrint('BleScale: heartbeat failed $e');
         });
       });
@@ -711,6 +792,12 @@ class BleScale extends BrewScale {
       final timeout = driver.packetTimeout;
       if (last != null && DateTime.now().difference(last) > timeout) {
         debugPrint('BleScale: no packets for ${timeout.inSeconds}s');
+        // Never a single packet: reconnecting won't help (old firmware).
+        if (_packetCount == 0 && driver.silentHint != null) {
+          _log('no packet at all from ${_modelOnly(_deviceName)}');
+          _fail(driver.silentHint!);
+          return;
+        }
         _onLost();
       }
     });
@@ -728,9 +815,24 @@ class BleScale extends BrewScale {
     if (_packetCount <= 40 || parsed.weights.isEmpty) {
       debugPrint('BleScale: rx $hex');
     }
+    _logRawPacket('rx', hex, weight: parsed.weights.isNotEmpty);
+    final deviceFlow = parsed.flow;
     for (final g in parsed.weights) {
       _grams = g;
-      _readings.add(ScaleReading(g, _lastPacket!));
+      _ownFlow.add(_lastPacket!.millisecondsSinceEpoch, g);
+      _readings.add(
+        ScaleReading(
+          g,
+          _lastPacket!,
+          flow: _flowFromScale && deviceFlow != null
+              ? math.max(0, deviceFlow)
+              : null,
+        ),
+      );
+    }
+    if (deviceFlow != null && parsed.weights.isNotEmpty) {
+      _deviceFlow = math.max(0, deviceFlow);
+      _compareFlow(deviceFlow);
     }
     if (parsed.battery case final b?) _battery = b;
     if (parsed.button case final button?) _onButton(button);
@@ -753,6 +855,7 @@ class BleScale extends BrewScale {
   Future<void> _write(Uint8List bytes) async {
     final c = _writeChar;
     if (c == null) return;
+    _logRawPacket('tx', hexPacket(bytes));
     final confirmed =
         (_driver?.writeWithResponse ?? false) && c.isWritableWithResponse;
     await c.write(
@@ -973,6 +1076,96 @@ class BleScale extends BrewScale {
     final limit = Timer(const Duration(seconds: 60), end);
     unawaited(ended.future.whenComplete(limit.cancel));
     if (id != null) _abandoned[id] = ended.future;
+  }
+
+  // ---- Raw log (Settings → Scales → Log raw packets) -----------------
+
+  // Weight packets come 10× a second and the log holds ~64 KB: all of the
+  // first 50 after connecting, then one weight packet a second; everything
+  // else (commands, answers, unknown packets) always.
+  int _rawLogged = 0;
+  DateTime? _lastRawWeight;
+
+  void _logRawPacket(String dir, String hex, {bool weight = false}) {
+    if (!_logRaw) return;
+    final now = DateTime.now();
+    if (weight && _rawLogged >= 50) {
+      final last = _lastRawWeight;
+      if (last != null && now.difference(last) < const Duration(seconds: 1)) {
+        return;
+      }
+    }
+    if (weight) _lastRawWeight = now;
+    _rawLogged++;
+    ConnectionLog.write('scale-$dir', hex);
+  }
+
+  // The scale's own flow against the app's, every 2 s in the raw log (one
+  // user of another app found a DiFluid's 3× too high).
+  final _ownFlow = FlowEstimator();
+  DateTime? _lastFlowCompare;
+
+  void _compareFlow(double deviceFlow) {
+    if (!_logRaw) return;
+    final now = DateTime.now();
+    final last = _lastFlowCompare;
+    if (last != null && now.difference(last) < const Duration(seconds: 2)) {
+      return;
+    }
+    _lastFlowCompare = now;
+    ConnectionLog.write(
+      'scale-flow',
+      'scale ${deviceFlow.toStringAsFixed(1)} g/s, '
+          'app ${_ownFlow.gramsPerSecond.toStringAsFixed(1)} g/s',
+    );
+  }
+
+  // A scale of a known family whose protocol the app doesn't know (Black
+  // Mirror 2): its services always go to the log, and for 15 s every packet
+  // of every characteristic that notifies, before the connection ends.
+  Future<void> _probe(
+    List<Service> services,
+    List<String> layout,
+    int session,
+  ) async {
+    _log('unknown protocol on ${_modelOnly(_deviceName)}, listening 15 s');
+    if (!_logRaw) layout.forEach(_log);
+    final subs = <StreamSubscription<List<int>>>[];
+    for (final s in services) {
+      for (final c in s.characteristics) {
+        if (!c.isNotifiable && !c.isIndicatable) continue;
+        final label = _uuidLabel(c.id);
+        try {
+          subs.add(
+            c.subscribe().listen(
+              (p) =>
+                  ConnectionLog.write('scale-probe', '$label ${hexPacket(p)}'),
+              onError: (Object e) => _log('probe $label: $e'),
+            ),
+          );
+        } catch (e) {
+          _log('probe $label: $e');
+        }
+      }
+    }
+    final end = DateTime.now().add(const Duration(seconds: 15));
+    while (session == _session && DateTime.now().isBefore(end)) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    for (final sub in subs) {
+      await sub.cancel();
+    }
+  }
+
+  // Standard (SIG) UUIDs short, vendor ones in groups — the log takes out
+  // anything that looks like an id or a long hex string.
+  static String _uuidLabel(Uuid id) {
+    final full = id.expanded.toString().toLowerCase();
+    const base = '-0000-1000-8000-00805f9b34fb';
+    if (full.startsWith('0000') && full.endsWith(base)) {
+      return full.substring(4, 8).toUpperCase();
+    }
+    return full.replaceAll('-', ' ');
   }
 
   void _fail(String message) {

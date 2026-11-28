@@ -6,6 +6,12 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Scales: DiFluid Microbalance / Microbalance Ti, Varia AKU, Eureka Precisa /
+  Solobarista and Timemore (Black Mirror Dot, Basic with Bluetooth). Not yet
+  tested on real scales. The Scales page has Log raw packets for checking
+  one, and DiFluid's own flow can be used instead of the app's.
+
 ## [0.9.3] - 2026-11-17
 
 ### Changed

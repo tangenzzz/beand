@@ -156,9 +156,11 @@ class EspressoShotService extends LiveShotService {
       _recent.add((ms: ms, g: weight));
       _recent.removeWhere((r) => ms - r.ms > 1000);
       final first = _recent.first;
-      flow = ms - first.ms >= 400
-          ? math.max(0, (weight - first.g) / ((ms - first.ms) / 1000))
-          : 0;
+      flow =
+          scale.scaleFlow ??
+          (ms - first.ms >= 400
+              ? math.max(0, (weight - first.g) / ((ms - first.ms) / 1000))
+              : 0);
     }
     _grams = weight;
     _flow = flow;

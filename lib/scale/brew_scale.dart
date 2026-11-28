@@ -1,13 +1,20 @@
 import 'package:flutter/foundation.dart';
 
+import 'eureka_driver.dart' show EurekaDriver;
+
 enum ScaleConnection { disconnected, scanning, connecting, connected }
 
 /// A scale reading.
 @immutable
 class ScaleReading {
-  const ScaleReading(this.grams, this.at);
+  const ScaleReading(this.grams, this.at, {this.flow});
   final double grams;
   final DateTime at;
+
+  /// The scale's own flow in g/s — only when the user chose it over the
+  /// app's (see [BrewScale.flowFromScale]); null = work it out from the
+  /// weights.
+  final double? flow;
 }
 
 /// A scale that showed up during the scan.
@@ -48,7 +55,7 @@ class KnownScale {
   /// Given by the user; null = none.
   final String? customName;
 
-  String get displayName => customName ?? name;
+  String get displayName => customName ?? scaleModelName(name);
 
   KnownScale renamed(String? newName) =>
       KnownScale(id: id, name: name, customName: newName);
@@ -141,6 +148,21 @@ abstract class BrewScale extends ChangeNotifier {
   /// settings.
   List<String> get recentPackets => const [];
 
+  /// Whether raw packets go to the Diagnostics log (Bluetooth scales).
+  bool get logRawFrames => false;
+  Future<void> setLogRawFrames(bool on) async {}
+
+  /// Whether the connected scale works out a flow of its own (DiFluid).
+  bool get reportsFlow => false;
+
+  /// Use that flow instead of the app's (off by default).
+  bool get flowFromScale => false;
+
+  /// The scale's latest own flow in g/s while [flowFromScale] is on and the
+  /// scale reports one; null = the app works it out.
+  double? get scaleFlow => null;
+  Future<void> setFlowFromScale(bool on) async {}
+
   /// Scans for nearby scales; ends after [timeout].
   Stream<ScaleCandidate> scan({
     Duration timeout = const Duration(seconds: 10),
@@ -182,5 +204,19 @@ String scaleShortName(String? name) {
   if (n.startsWith('UMBRA')) return 'Umbra';
   if (n.startsWith('DECENT')) return 'Decent';
   if (n.startsWith('BOOKOO')) return 'Bookoo';
+  if (n.contains('MICROBALANCE')) {
+    return n.contains(' TI') ? 'Microbalance Ti' : 'Microbalance';
+  }
+  if (n.contains('AKU')) return 'AKU';
+  if (n == 'CFS-9002' || n == 'LSJ-001') return 'Precisa / Solo';
+  if (n.startsWith('TIMEMORE')) return 'Timemore';
   return name;
 }
+
+/// The name to show for a scale's advertised [name] where that name says
+/// little (a model number): the Eureka Precisa and, presumably, the
+/// Solobarista advertise "CFS-9002" / "LSJ-001".
+String scaleModelName(String name) =>
+    EurekaDriver.names.contains(name.trim().toLowerCase())
+    ? 'Eureka Precisa / Solobarista'
+    : name;

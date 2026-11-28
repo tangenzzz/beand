@@ -204,6 +204,27 @@ void scanAndKnownTests() {
     expect(ble.scansStopped, 1);
   });
 
+  test(
+    'a paired Timemore advertising without a name is found by its id',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        scaleKnownPrefKey: '[{"id":"tm","name":"TIMEMORE-DOT"}]',
+      });
+      final ble = _ScanBle();
+      final scale = BleScale(ble: ble);
+      await _tick();
+      final found = <ScaleCandidate>[];
+      final sub = scale.scan().listen(found.add);
+      await _tick();
+      ble.see('tm', '');
+      // A stranger without a name stays out.
+      ble.see('other', '');
+      await _tick();
+      expect(found.map((c) => (c.id, c.name)), [('tm', 'TIMEMORE-DOT')]);
+      await sub.cancel();
+    },
+  );
+
   test('too many scan starts wait instead of being silently empty', () async {
     final ble = _ScanBle();
     final scale = BleScale(ble: ble);
