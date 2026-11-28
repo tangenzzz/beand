@@ -1446,8 +1446,8 @@ class _BeanFormScreenState extends State<BeanFormScreen> {
                         suggestions: _suggestions.roasters,
                         capitalization: TextCapitalization.words,
                         showLabel: false,
-                        fontSize: 15,
-                        weight: FontWeight.w400,
+                        fontSize: 16,
+                        weight: FontWeight.w700,
                         color: colors.accent,
                       ),
                       _SuggestionRow(
@@ -1478,7 +1478,11 @@ class _BeanFormScreenState extends State<BeanFormScreen> {
                       if (_roaster.text.trim().isNotEmpty)
                         Text(
                           _roaster.text,
-                          style: TextStyle(color: colors.accent, fontSize: 15),
+                          style: TextStyle(
+                            color: colors.accent,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       Text(
                         _name.text,
