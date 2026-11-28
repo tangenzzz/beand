@@ -30,8 +30,9 @@ enum ShotMachine {
   espresso(
     'espresso',
     'Espresso',
-    // Cream from the user's draft (2026-11-07).
-    Color(0xFFF9E1BB),
+    // Aluminium (user 2026-11-28); the cream from the draft was close to
+    // the Crema and Oat accent colors.
+    Color(0xFFC9CDD3),
     MachineGlyph.portafilter,
   );
 
