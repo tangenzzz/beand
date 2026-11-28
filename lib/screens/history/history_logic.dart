@@ -14,7 +14,9 @@ enum ShotMachine {
   meticulous(
     'meticulous',
     'Meticulous',
-    Color(0xFF3DDBC4),
+    // Ice blue (user 2026-11-28): no accent color is blue, so it never
+    // matches the highlight color as the old teal did.
+    Color(0xFF8FC6F2),
     MachineGlyph.letterM,
   ),
   pourOver('pourover', 'Pour Over', Color(0xFFCFE870), MachineGlyph.v60),
