@@ -249,6 +249,68 @@ void main() {
         ),
       );
     });
+    test('404 says the link is wrong', () async {
+      final client = MockClient((_) async => http.Response('nope', 404));
+      await expectLater(
+        fetchReadableText(Uri.parse('https://shop.de/weg'), client: client),
+        throwsA(
+          isA<AiFailure>().having(
+            (e) => e.message,
+            'message',
+            contains('Check the link'),
+          ),
+        ),
+      );
+    });
+
+    test('429 is tried once more, after the wait the server asks for', () async {
+      var calls = 0;
+      final client = MockClient((_) async {
+        calls++;
+        return calls == 1
+            ? http.Response('slow down', 429, headers: {'retry-after': '0'})
+            : http.Response(
+                '<p>${'Kenya Washed 250 g Johannisbeere Grapefruit ' * 3}</p>',
+                200,
+              );
+      });
+      final text = await fetchReadableText(
+        Uri.parse('https://shop.de/kenia'),
+        client: client,
+      );
+      expect(calls, 2);
+      expect(text, contains('Kenya'));
+    });
+
+    test('a second 429 gives up with a sentence, not a code', () async {
+      var calls = 0;
+      final client = MockClient((_) async {
+        calls++;
+        return http.Response('no', 429, headers: {'retry-after': '0'});
+      });
+      await expectLater(
+        fetchReadableText(Uri.parse('https://shop.de/x'), client: client),
+        throwsA(
+          isA<AiFailure>()
+              .having((e) => e.retryable, 'retryable', isTrue)
+              .having((e) => e.message, 'message', contains('VPN')),
+        ),
+      );
+      expect(calls, 2);
+    });
+
+    test('a long Retry-After is not waited out', () async {
+      var calls = 0;
+      final client = MockClient((_) async {
+        calls++;
+        return http.Response('no', 429, headers: {'retry-after': '120'});
+      });
+      await expectLater(
+        fetchReadableText(Uri.parse('https://shop.de/x'), client: client),
+        throwsA(isA<AiFailure>()),
+      );
+      expect(calls, 1);
+    });
   });
 
   group('extractBean', () {

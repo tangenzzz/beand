@@ -283,8 +283,9 @@ Future<String> fetchReadableText(
   required http.Client client,
   Duration timeout = const Duration(seconds: 20),
   int maxChars = 20000,
+  Duration maxRetryWait = const Duration(seconds: 5),
 }) async {
-  final response = await client
+  Future<http.Response> fetch() => client
       .get(
         url,
         headers: {
@@ -299,10 +300,26 @@ Future<String> fetchReadableText(
       )
       .timeout(timeout);
 
+  var response = await fetch();
+  // 429/503 are often only a short brake (Shopify, Cloudflare). One more
+  // try after the wait the server asks for — but never longer than
+  // [maxRetryWait], the user is looking at a spinner.
+  if (response.statusCode == 429 || response.statusCode == 503) {
+    final asked = int.tryParse(response.headers['retry-after'] ?? '');
+    final wait = asked == null
+        ? const Duration(seconds: 2)
+        : Duration(seconds: asked);
+    if (wait <= maxRetryWait) {
+      await Future<void>.delayed(wait);
+      response = await fetch();
+    }
+  }
+
   if (response.statusCode >= 400) {
     throw AiFailure(
       AiFailureKind.network,
-      'The page answered with ${response.statusCode}.',
+      pageErrorMessage(response.statusCode),
+      retryable: response.statusCode == 429 || response.statusCode >= 500,
     );
   }
   final text = htmlToText(
@@ -320,6 +337,20 @@ Future<String> fetchReadableText(
   }
   return text.length > maxChars ? text.substring(0, maxChars) : text;
 }
+
+/// What a failed page means for the user — the bare status code does not
+/// tell them whether to fix the link, wait, or take a photo instead.
+String pageErrorMessage(int status) => switch (status) {
+  404 || 410 => 'That page does not exist (anymore). Check the link.',
+  429 =>
+    'The shop is refusing requests right now. Try again in a minute — '
+        'with a VPN on, try without it. A photo of the package works too.',
+  401 || 403 =>
+    'The shop does not let apps read this page. '
+        'A photo of the package works better.',
+  >= 500 => 'The shop\'s server has a problem ($status). Try again later.',
+  _ => 'The page answered with $status.',
+};
 
 /// HTML to plain text. No parser, and that is enough: what is needed is not
 /// the page's structure but its words.
