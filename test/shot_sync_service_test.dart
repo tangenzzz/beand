@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:beand/database/database.dart';
 import 'package:beand/models/machine_status.dart';
@@ -317,4 +318,36 @@ void main() {
       expect(shots['old']!.profileTemp, 87.5);
     },
   );
+
+  test('the short list is summarized oldest first, with backfill data', () {
+    final listing = {
+      'history': [
+        {
+          'id': 'b',
+          'time': 20,
+          'profile': {
+            'temperature': 92,
+            'stages': [
+              {'name': 'x'},
+            ],
+            'display': {'image': 'big'},
+          },
+        },
+        {
+          'id': 'a',
+          'time': 10,
+          'profile': {'stages': []},
+        },
+        {'time': 5},
+        'junk',
+      ],
+    };
+    final summary = summarizeHistoryListing(
+      Uint8List.fromList(utf8.encode(jsonEncode(listing))),
+    );
+    expect(summary.ids, ['a', 'b']);
+    expect(summary.temps, {'b': 92.0});
+    expect(summary.profiles.keys, ['b']);
+    expect(summary.profiles['b'], isNot(contains('display')));
+  });
 }

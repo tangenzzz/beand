@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
@@ -125,15 +126,18 @@ class ShotSyncService {
     }();
   }
 
-  Future<dynamic> _getJson(String path) async {
+  Future<Uint8List> _getBytes(String path) async {
     final response = await _client
         .get(Uri.parse('http://${socket.hostname}/api/v1/$path'))
         .timeout(const Duration(seconds: 30));
     if (response.statusCode != 200) {
       throw HttpException('HTTP ${response.statusCode} for $path');
     }
-    return jsonDecode(utf8.decode(response.bodyBytes));
+    return response.bodyBytes;
   }
+
+  Future<dynamic> _getJson(String path) async =>
+      jsonDecode(utf8.decode(await _getBytes(path)));
 
   Future<void> _syncOnce({required bool recentOnly}) async {
     debugPrint(
@@ -142,42 +146,30 @@ class ShotSyncService {
     try {
       // Short list without time series (281 KB for 103 shots), details
       // afterwards only for the unknown ones.
-      final listing = await _getJson(
+      final bytes = await _getBytes(
         'history?dump_data=false&max_results=${recentOnly ? 15 : 100000}',
       );
-      final entries = [
-        for (final e in (listing['history'] as List? ?? const []))
-          if (e is Map) Map<String, dynamic>.from(e),
-      ];
-      debugPrint('ShotSync: machine lists ${entries.length} shots');
+      // The full list grows with every shot (megabytes after a few hundred);
+      // decoding it and re-encoding every profile on the UI isolate froze
+      // the app on connect. Done in the background since 2026-11-28.
+      final listing = await Isolate.run(() => summarizeHistoryListing(bytes));
+      debugPrint('ShotSync: machine lists ${listing.ids.length} shots');
       // Backfill target temperature (older imports did not have it yet).
-      await database.backfillProfileTemps({
-        for (final e in entries)
-          if (e['id'] is String &&
-              e['profile'] is Map &&
-              (e['profile'] as Map)['temperature'] is num)
-            e['id'] as String: ((e['profile'] as Map)['temperature'] as num)
-                .toDouble(),
-      });
+      await database.backfillProfileTemps(listing.temps);
       // Backfill the profile at brew time (schema 13).
-      await database.backfillShotProfiles({
-        for (final e in entries)
-          if (e['id'] is String)
-            e['id'] as String: ?compactShotProfile(e['profile']),
-      });
+      await database.backfillShotProfiles(listing.profiles);
       final known = await database.knownExternalIds();
-      final missing = entries.where((e) => !known.contains(e['id'])).toList()
-        ..sort(
-          (a, b) =>
-              ((a['time'] as num?) ?? 0).compareTo((b['time'] as num?) ?? 0),
-        );
+      final missing = [
+        for (final id in listing.ids)
+          if (!known.contains(id)) id,
+      ];
       debugPrint('ShotSync: ${missing.length} new');
       for (var i = 0; i < missing.length; i++) {
         if (_disposed) return;
         final isNewest = i == missing.length - 1;
         try {
           await _importShot(
-            missing[i]['id'] as String,
+            missing[i],
             attachSetup: isNewest ? _takePending() : null,
           );
         } catch (e) {
@@ -251,4 +243,35 @@ class ShotSyncService {
           attachSetup?.grinder == null,
     );
   }
+}
+
+/// What the sync needs from the machine's short history list: the shot IDs
+/// oldest first, and per ID the target temperature and the compact profile
+/// for the backfills. Pure function, runs in a background isolate.
+@visibleForTesting
+({List<String> ids, Map<String, double> temps, Map<String, String> profiles})
+summarizeHistoryListing(Uint8List bytes) {
+  final listing = jsonDecode(utf8.decode(bytes));
+  final history = listing is Map ? listing['history'] : null;
+  final entries = <(String, num)>[];
+  final temps = <String, double>{};
+  final profiles = <String, String>{};
+  for (final e in (history is List ? history : const [])) {
+    if (e is! Map) continue;
+    final id = e['id'];
+    if (id is! String) continue;
+    entries.add((id, (e['time'] as num?) ?? 0));
+    final profile = e['profile'];
+    if (profile is Map && profile['temperature'] is num) {
+      temps[id] = (profile['temperature'] as num).toDouble();
+    }
+    final compact = compactShotProfile(profile);
+    if (compact != null) profiles[id] = compact;
+  }
+  entries.sort((a, b) => a.$2.compareTo(b.$2));
+  return (
+    ids: [for (final e in entries) e.$1],
+    temps: temps,
+    profiles: profiles,
+  );
 }

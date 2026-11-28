@@ -32,4 +32,24 @@ void main() {
     s.dispose();
     fresh.dispose();
   });
+
+  // ANRs 2026-11-27: a long hang of the app itself made the watchdog see
+  // "no status", reconnect and start the full syncs again — which hung the
+  // app again. A late tick is the app's fault, not the link's.
+  test('a late tick after the app hung does not reconnect', () {
+    final s = MeticulousSocketService(hostname: 'unreachable.local')
+      ..connectionState = MachineConnectionState.connected
+      ..markStatusReceived(t0)
+      ..checkStaleAt(t0, foreground: true);
+    s.checkStaleAt(t0.add(const Duration(seconds: 8)), foreground: true);
+    expect(s.connectionState, MachineConnectionState.connected);
+
+    // Still nothing on the following ticks: now the link really is dead.
+    s.checkStaleAt(t0.add(const Duration(seconds: 9)), foreground: true);
+    s.checkStaleAt(t0.add(const Duration(seconds: 10)), foreground: true);
+    s.checkStaleAt(t0.add(const Duration(seconds: 11)), foreground: true);
+    s.checkStaleAt(t0.add(const Duration(seconds: 12)), foreground: true);
+    expect(s.connectionState, MachineConnectionState.connecting);
+    s.dispose();
+  });
 }

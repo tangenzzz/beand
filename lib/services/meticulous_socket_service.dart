@@ -188,20 +188,29 @@ class MeticulousSocketService extends ChangeNotifier
   DateTime? _lastTick;
   bool? _lastForeground;
 
-  void _checkStale() {
-    final now = DateTime.now();
-    final foreground = _inForeground();
+  void _checkStale() =>
+      checkStaleAt(DateTime.now(), foreground: _inForeground());
+
+  /// One watchdog tick at [now].
+  @visibleForTesting
+  void checkStaleAt(DateTime now, {required bool foreground}) {
     final lastTick = _lastTick;
-    if (foreground &&
-        _lastForeground == true &&
+    final blocked =
         lastTick != null &&
-        now.difference(lastTick) > const Duration(milliseconds: 2500)) {
+        now.difference(lastTick) > const Duration(milliseconds: 2500);
+    if (foreground && _lastForeground == true && blocked) {
       ConnectionLog.write(
         'stall',
         'app was blocked ~${now.difference(lastTick).inMilliseconds} ms'
             '${ConnectionLog.busy}',
       );
     }
+    // A late tick means the app itself hung, not the link: the machine's
+    // status events are still queued behind the hang. Reconnecting here
+    // started the full shot and profile sync again, which hung the app
+    // again — a loop that made the app unusable (ANRs 2026-11-27). Give the
+    // queued events one tick to arrive instead.
+    if (blocked && _lastStatusAt != null) _lastStatusAt = now;
     if (_lastForeground != null && foreground != _lastForeground) {
       ConnectionLog.write('app', foreground ? 'back in front' : 'background');
     }
