@@ -148,10 +148,6 @@ abstract class BrewScale extends ChangeNotifier {
   /// settings.
   List<String> get recentPackets => const [];
 
-  /// Whether raw packets go to the Diagnostics log (Bluetooth scales).
-  bool get logRawFrames => false;
-  Future<void> setLogRawFrames(bool on) async {}
-
   /// Whether the connected scale works out a flow of its own (DiFluid).
   bool get reportsFlow => false;
 

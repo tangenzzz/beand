@@ -36,6 +36,7 @@ void main() {
             '2026-10-21T20:30:00.000 connected meticulous.local',
             '2026-10-21T20:31:05.000 reconnect no status for 3400 ms',
           ],
+          loadPackets: () async => const [],
         ),
       ),
     );
@@ -165,7 +166,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildAppTheme(),
-        home: ConnectionLogScreen(load: () async => const []),
+        home: ConnectionLogScreen(
+          load: () async => const [],
+          loadPackets: () async => const [],
+        ),
       ),
     );
     await tester.pump();

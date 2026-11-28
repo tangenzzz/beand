@@ -125,10 +125,6 @@ class ScaleSelector extends BrewScale {
   @override
   List<String> get recentPackets => active.recentPackets;
   @override
-  bool get logRawFrames => bluetooth.logRawFrames;
-  @override
-  Future<void> setLogRawFrames(bool on) => bluetooth.setLogRawFrames(on);
-  @override
   bool get reportsFlow => active.reportsFlow;
   @override
   bool get flowFromScale => bluetooth.flowFromScale;

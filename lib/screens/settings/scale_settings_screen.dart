@@ -386,7 +386,7 @@ class _ScaleConnectionCardState extends State<ScaleConnectionCard> {
                 title: 'Flow from the scale',
                 info:
                     'Off: bean\'d works out the flow from the weight. On: the '
-                    'scale\'s own flow. Compare both first (Log raw packets).',
+                    'scale\'s own flow. Both go to the Diagnostics log.',
                 value: scale.flowFromScale,
                 onChanged: scale.setFlowFromScale,
               ),
@@ -491,16 +491,6 @@ class _ScaleConnectionCardState extends State<ScaleConnectionCard> {
               'Bluetooth). Close other apps that use the scale first. '
               'Timemore: put it into pairing mode for the first connect.',
               style: TextStyle(color: colors.textTertiary, fontSize: 12),
-            ),
-            const SizedBox(height: 8),
-            SettingsSwitchRow(
-              key: const ValueKey('scale-log-raw'),
-              title: 'Log raw packets',
-              info:
-                  'Writes what the scale sends into Settings → About → '
-                  'Diagnostics log. For checking a new scale.',
-              value: scale.logRawFrames,
-              onChanged: scale.setLogRawFrames,
             ),
           ],
         ],

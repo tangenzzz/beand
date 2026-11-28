@@ -13,23 +13,28 @@ Only DiFluid reports a flow of its own, and the app uses it only when
 
 ## Checking a scale on real hardware
 
-1. Settings → Connections → Scales → turn on **Log raw packets**.
-2. Connect the scale, put a known weight on it, then tare, start, stop and
+What the scales send and get is always written to a file of its own
+(`ScaleRawLog`, at most ~1 MB, oldest dropped first), so it never pushes out
+the lines of the Diagnostics log.
+
+1. Connect the scale, put a known weight on it, then tare, start, stop and
    reset the timer.
-3. Settings → About → Diagnostics log → share it.
+2. Settings → About → Diagnostics log → Share log. The scale packets go along
+   as a second file, `beand-scale-packets.txt`.
 
-The log shows:
+That file holds:
 
-- `scale` lines: the GATT layout (services and characteristics; N = notify,
-  I = indicate, W = write, w = write without response).
-- `scale-rx` / `scale-tx`: the raw packets in hex. The log keeps every packet
-  for the first 50, then one weight packet per second, plus everything else.
+- `scale-gatt`: the GATT layout on connecting (services and characteristics;
+  N = notify, I = indicate, W = write, w = write without response).
+- `scale-rx` / `scale-tx`: the raw packets in hex. The first 50 of each
+  connection and everything that carries no weight are always kept. After
+  that a weight packet is kept only when the weight moved by 0.1 g or more,
+  or every 5 s while it stands.
 - `scale-flow` (DiFluid): the scale's flow against the app's, every 2 s.
 - `scale-probe`: for a Timemore whose protocol the app does not know (Black
-  Mirror 2), every notifying characteristic is logged for 15 s, even with the
-  switch off.
+  Mirror 2), every notifying characteristic is logged for 15 s.
 
-Turn **Log raw packets** off afterwards, because the log only holds ~64 KB.
+Clear log empties both files.
 
 ## Sources
 
@@ -57,7 +62,7 @@ lists what is still open.
   - Unit of data 6–7 ("time").
   - What unit 2 is (such frames are dropped for now).
   - The flow against the app's: one user of another app found it about 3×
-    too high. Compare the `scale-flow` lines.
+    too high. Compare the `scale-flow` lines in the packet file.
   - How often the scale pushes. The watchdog reconnects after 5 s of silence.
 - Battery: asked on connect and once a minute (func 3, cmd 5).
 

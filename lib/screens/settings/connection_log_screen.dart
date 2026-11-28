@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../scale/scale_raw_log.dart';
 import '../../services/connection_log.dart';
 import '../../theme/app_theme.dart';
 import 'settings_widgets.dart';
@@ -14,10 +15,13 @@ import 'settings_widgets.dart';
 /// Settings → About → Diagnostics log: connections, commands, sync and
 /// errors, newest first; share it as a file, or clear it.
 class ConnectionLogScreen extends StatefulWidget {
-  const ConnectionLogScreen({super.key, this.load});
+  const ConnectionLogScreen({super.key, this.load, this.loadPackets});
 
   /// Tests only: lines instead of the file.
   final Future<List<String>> Function()? load;
+
+  /// Tests only: the scales' packet lines instead of their file.
+  final Future<List<String>> Function()? loadPackets;
 
   @override
   State<ConnectionLogScreen> createState() => _ConnectionLogScreenState();
@@ -25,6 +29,9 @@ class ConnectionLogScreen extends StatefulWidget {
 
 class _ConnectionLogScreenState extends State<ConnectionLogScreen> {
   List<String>? _lines;
+
+  // What the Bluetooth scales sent (ScaleRawLog): only shared, not shown.
+  int _packets = 0;
 
   // Folded by default (user request 2026-10-22): the lines only on demand.
   bool _expanded = false;
@@ -37,20 +44,40 @@ class _ConnectionLogScreenState extends State<ConnectionLogScreen> {
 
   Future<void> _reload() async {
     final lines = await (widget.load ?? ConnectionLog.read)();
-    if (mounted) setState(() => _lines = lines.reversed.toList());
+    final packets = await (widget.loadPackets ?? ScaleRawLog.read)();
+    if (mounted) {
+      setState(() {
+        _lines = lines.reversed.toList();
+        _packets = packets.length;
+      });
+    }
   }
 
   Future<void> _share() async {
     // A copy with the app and device on top; every line is filtered again.
     final dir = await getTemporaryDirectory();
+    final header = await _header();
     final file = File(p.join(dir.path, 'beand-diagnostics.txt'));
     await file.writeAsString(
-      await ConnectionLog.shareText(await _header()),
+      await ConnectionLog.shareText(header),
       flush: true,
     );
+    // The scales' packets as a second file, if there are any.
+    final packets = await ScaleRawLog.read();
+    final packetFile = File(p.join(dir.path, 'beand-scale-packets.txt'));
+    if (packets.isNotEmpty) {
+      await packetFile.writeAsString(
+        '$header\n\n${packets.join('\n')}\n',
+        flush: true,
+      );
+    }
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile(file.path, mimeType: 'text/plain')],
+        files: [
+          XFile(file.path, mimeType: 'text/plain'),
+          if (packets.isNotEmpty)
+            XFile(packetFile.path, mimeType: 'text/plain'),
+        ],
         subject: "bean'd diagnostics log",
       ),
     );
@@ -78,6 +105,7 @@ class _ConnectionLogScreenState extends State<ConnectionLogScreen> {
 
   Future<void> _clear() async {
     await ConnectionLog.clear();
+    await ScaleRawLog.clear();
     await _reload();
   }
 
@@ -96,7 +124,9 @@ class _ConnectionLogScreenState extends State<ConnectionLogScreen> {
                 info:
                     'Connections, commands, sync and errors, with time and '
                     'reason. It stays on this phone until you share it. '
-                    'Addresses, keys and serial numbers are left out.',
+                    'Addresses, keys and serial numbers are left out. '
+                    'What Bluetooth scales send goes along as a second '
+                    'file.',
                 children: [
                   if (lines == null)
                     const SizedBox(height: 48)
@@ -145,14 +175,14 @@ class _ConnectionLogScreenState extends State<ConnectionLogScreen> {
                   SettingsRow(
                     icon: Icons.ios_share,
                     title: 'Share log',
-                    enabled: lines?.isNotEmpty ?? false,
+                    enabled: (lines?.isNotEmpty ?? false) || _packets > 0,
                     onTap: _share,
                   ),
                   SettingsRow(
                     icon: Icons.delete_outline,
                     title: 'Clear log',
                     danger: true,
-                    enabled: lines?.isNotEmpty ?? false,
+                    enabled: (lines?.isNotEmpty ?? false) || _packets > 0,
                     onTap: _clear,
                   ),
                 ],

@@ -20,16 +20,13 @@ import 'decent_driver.dart';
 import 'difluid_driver.dart';
 import 'eureka_driver.dart';
 import 'scale_driver.dart';
+import 'scale_raw_log.dart';
 import 'timemore_driver.dart';
 import 'varia_driver.dart';
 
 const scaleLastDeviceIdPrefKey = 'scale.lastDeviceId';
 const scaleLastDeviceNamePrefKey = 'scale.lastDeviceName';
 const scaleKnownPrefKey = 'scale.known';
-
-/// Raw packets (hex) of every scale into the Diagnostics log — to check a
-/// new scale's protocol on real hardware. Off by default.
-const scaleLogRawPrefKey = 'scale.logRawFrames';
 
 /// Take the flow the scale works out itself (DiFluid) instead of the app's.
 const scaleFlowFromScalePrefKey = 'scale.flowFromScale';
@@ -164,7 +161,6 @@ class BleScale extends BrewScale {
   Future<void> _loadRemembered() async {
     final prefs = await SharedPreferences.getInstance();
     _rememberedId = prefs.getString(scaleLastDeviceIdPrefKey);
-    _logRaw = prefs.getBool(scaleLogRawPrefKey) ?? false;
     _flowFromScale = prefs.getBool(scaleFlowFromScalePrefKey) ?? false;
     final name = prefs.getString(scaleLastDeviceNamePrefKey);
     _deviceName ??= name;
@@ -217,20 +213,6 @@ class BleScale extends BrewScale {
   String? get displayName =>
       _customName ??
       (_deviceName == null ? null : scaleModelName(_deviceName!));
-
-  bool _logRaw = false;
-  @override
-  bool get logRawFrames => _logRaw;
-
-  @override
-  Future<void> setLogRawFrames(bool on) async {
-    _logRaw = on;
-    _rawLogged = 0;
-    notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(scaleLogRawPrefKey, on);
-    _log('raw packet log ${on ? 'on' : 'off'}');
-  }
 
   bool _flowFromScale = false;
   @override
@@ -706,7 +688,9 @@ class BleScale extends BrewScale {
       throw _ScaleException('$_deviceName is not a supported scale.');
     }
     _driver = driver;
-    if (_logRaw) layout.forEach(_log);
+    for (final line in layout) {
+      ScaleRawLog.write('scale-gatt', '${_modelOnly(_deviceName)} $line');
+    }
     final ScaleChannels channels;
     try {
       channels = driver.pick(find);
@@ -731,6 +715,7 @@ class BleScale extends BrewScale {
     _packets.clear();
     _packetCount = 0;
     _rawLogged = 0;
+    _lastRawGrams = null;
     _ownFlow.reset();
     _deviceFlow = null;
     await _notifySub?.cancel();
@@ -815,7 +800,11 @@ class BleScale extends BrewScale {
     if (_packetCount <= 40 || parsed.weights.isEmpty) {
       debugPrint('BleScale: rx $hex');
     }
-    _logRawPacket('rx', hex, weight: parsed.weights.isNotEmpty);
+    _logPacket(
+      'rx',
+      hex,
+      grams: parsed.weights.isEmpty ? null : parsed.weights.last,
+    );
     final deviceFlow = parsed.flow;
     for (final g in parsed.weights) {
       _grams = g;
@@ -855,7 +844,7 @@ class BleScale extends BrewScale {
   Future<void> _write(Uint8List bytes) async {
     final c = _writeChar;
     if (c == null) return;
-    _logRawPacket('tx', hexPacket(bytes));
+    _logPacket('tx', hexPacket(bytes));
     final confirmed =
         (_driver?.writeWithResponse ?? false) && c.isWritableWithResponse;
     await c.write(
@@ -1078,26 +1067,35 @@ class BleScale extends BrewScale {
     if (id != null) _abandoned[id] = ended.future;
   }
 
-  // ---- Raw log (Settings → Scales → Log raw packets) -----------------
+  // ---- Packet log (ScaleRawLog, always on) ----------------------------
 
-  // Weight packets come 10× a second and the log holds ~64 KB: all of the
-  // first 50 after connecting, then one weight packet a second; everything
-  // else (commands, answers, unknown packets) always.
+  // Everything but weight packets always (commands, answers, buttons,
+  // unknown packets), and the first 50 after connecting. After that a
+  // weight packet only when the weight moved, or every 5 s while it stands
+  // — a scale left connected on the counter would otherwise fill the file
+  // with the same 0.0 g 10× a second.
   int _rawLogged = 0;
   DateTime? _lastRawWeight;
+  double? _lastRawGrams;
 
-  void _logRawPacket(String dir, String hex, {bool weight = false}) {
-    if (!_logRaw) return;
+  void _logPacket(String dir, String hex, {double? grams}) {
     final now = DateTime.now();
-    if (weight && _rawLogged >= 50) {
+    if (grams != null && _rawLogged >= 50) {
       final last = _lastRawWeight;
-      if (last != null && now.difference(last) < const Duration(seconds: 1)) {
+      final moved =
+          _lastRawGrams == null || (grams - _lastRawGrams!).abs() >= 0.1;
+      if (!moved &&
+          last != null &&
+          now.difference(last) < const Duration(seconds: 5)) {
         return;
       }
     }
-    if (weight) _lastRawWeight = now;
+    if (grams != null) {
+      _lastRawWeight = now;
+      _lastRawGrams = grams;
+    }
     _rawLogged++;
-    ConnectionLog.write('scale-$dir', hex);
+    ScaleRawLog.write('scale-$dir', hex);
   }
 
   // The scale's own flow against the app's, every 2 s in the raw log (one
@@ -1106,14 +1104,13 @@ class BleScale extends BrewScale {
   DateTime? _lastFlowCompare;
 
   void _compareFlow(double deviceFlow) {
-    if (!_logRaw) return;
     final now = DateTime.now();
     final last = _lastFlowCompare;
     if (last != null && now.difference(last) < const Duration(seconds: 2)) {
       return;
     }
     _lastFlowCompare = now;
-    ConnectionLog.write(
+    ScaleRawLog.write(
       'scale-flow',
       'scale ${deviceFlow.toStringAsFixed(1)} g/s, '
           'app ${_ownFlow.gramsPerSecond.toStringAsFixed(1)} g/s',
@@ -1129,7 +1126,6 @@ class BleScale extends BrewScale {
     int session,
   ) async {
     _log('unknown protocol on ${_modelOnly(_deviceName)}, listening 15 s');
-    if (!_logRaw) layout.forEach(_log);
     final subs = <StreamSubscription<List<int>>>[];
     for (final s in services) {
       for (final c in s.characteristics) {
@@ -1138,8 +1134,7 @@ class BleScale extends BrewScale {
         try {
           subs.add(
             c.subscribe().listen(
-              (p) =>
-                  ConnectionLog.write('scale-probe', '$label ${hexPacket(p)}'),
+              (p) => ScaleRawLog.write('scale-probe', '$label ${hexPacket(p)}'),
               onError: (Object e) => _log('probe $label: $e'),
             ),
           );
