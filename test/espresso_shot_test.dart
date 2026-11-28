@@ -87,11 +87,11 @@ void main() {
       )..start();
 
   test('Pressensor packets: big-endian millibar, signed', () {
-    expect(Pressensor.parse([0x23, 0x28]), 9.0); // 9000 mbar
-    expect(Pressensor.parse([0xFF, 0x9C]), -0.1); // -100 mbar
-    expect(Pressensor.parse([0x01]), isNull);
-    expect(Pressensor.matches('PRS-1234'), isTrue);
-    expect(Pressensor.matches('LUNAR-1'), isFalse);
+    expect(PressensorDriver.parseBar([0x23, 0x28]), 9.0); // 9000 mbar
+    expect(PressensorDriver.parseBar([0xFF, 0x9C]), -0.1); // -100 mbar
+    expect(PressensorDriver.parseBar([0x01]), isNull);
+    expect(BlePressureSensor.matches('PRS-1234'), isTrue);
+    expect(BlePressureSensor.matches('LUNAR-1'), isFalse);
   });
 
   test('a shot with scale and sensor records both and saves', () async {

@@ -81,27 +81,194 @@ abstract class PressureSensor extends ChangeNotifier {
   /// Disconnects and forgets the sensor in use.
   Future<void> forget() => disconnect();
 
+  /// Whether [zero] does anything (the Bookoo monitor has no zero).
+  bool get canZero => true;
+
   /// Sets the current pressure as zero (done with no pressure on it).
   Future<void> zero() async {}
 }
 
-/// Pressensor PRS (pressensor.com), over Bluetooth LE. Protocol as in
-/// Beanconqueror (src/classes/devices/prsPressure.ts): name contains
-/// "PRS"; one service with a notify characteristic carrying the pressure as
-/// a big-endian signed 16-bit value in millibar, and a write characteristic
-/// that zeroes the sensor on any byte. Battery via the standard service.
+/// One reading packet: pressure in bar and, if the packet carries it, the
+/// battery in percent.
+@immutable
+class PressurePacket {
+  const PressurePacket(this.bar, {this.battery});
+  final double bar;
+  final int? battery;
+}
+
+/// What one family of Bluetooth pressure sensors speaks. [BlePressureSensor]
+/// does the radio work and picks the driver by the advertised name.
+abstract class PressureDriver {
+  const PressureDriver();
+
+  /// Maker name, also the short name in the command row.
+  String get brand;
+
+  /// The maker's logo (asset path), null = speed icon.
+  String? get logoAsset => null;
+
+  bool matches(String name);
+
+  Uuid get serviceUuid;
+  Uuid get notifyUuid;
+
+  /// Where commands go; null = the sensor takes none.
+  Uuid? get writeUuid => null;
+
+  /// Whether commands are written with response.
+  bool get writeWithResponse => false;
+
+  /// Sent once the readings are subscribed (e.g. "start sending").
+  List<int>? get startCommand => null;
+
+  /// Sent before disconnecting.
+  List<int>? get stopCommand => null;
+
+  /// Sets the current pressure as zero; null = the sensor cannot.
+  List<int>? get zeroCommand => null;
+
+  /// Zero once right after connecting.
+  bool get zeroOnConnect => false;
+
+  /// Battery from the standard battery service (0x180F).
+  bool get batteryService => false;
+
+  /// Packet → reading; null for one that is not a reading.
+  PressurePacket? parse(List<int> packet);
+}
+
+/// Pressensor PRS (pressensor.com). Protocol as in Beanconqueror
+/// (src/classes/devices/prsPressure.ts): name contains "PRS"; one service
+/// with a notify characteristic carrying the pressure as a big-endian signed
+/// 16-bit value in millibar, and a write characteristic that zeroes the
+/// sensor on any byte. Battery via the standard service.
 ///
 /// Not checked on a real sensor yet.
-class Pressensor extends PressureSensor {
-  Pressensor({FlutterReactiveBle? ble}) : _ble = ble ?? FlutterReactiveBle() {
+class PressensorDriver extends PressureDriver {
+  const PressensorDriver();
+
+  static final service = Uuid.parse('873ae82a-4c5a-4342-b539-9d900bf7ebd0');
+  static final pressure = Uuid.parse('873ae82b-4c5a-4342-b539-9d900bf7ebd0');
+  static final zeroChar = Uuid.parse('873ae82c-4c5a-4342-b539-9d900bf7ebd0');
+
+  @override
+  String get brand => 'Pressensor';
+  @override
+  String? get logoAsset => 'assets/pressensor/logo.png';
+  @override
+  bool matches(String name) => name.toUpperCase().contains('PRS');
+  @override
+  Uuid get serviceUuid => service;
+  @override
+  Uuid get notifyUuid => pressure;
+  @override
+  Uuid? get writeUuid => zeroChar;
+  @override
+  List<int>? get zeroCommand => const [0];
+  // Like Beanconqueror: no pressure on the sensor at that moment.
+  @override
+  bool get zeroOnConnect => true;
+  @override
+  bool get batteryService => true;
+
+  /// Millibar packet → bar; null for a packet too short to read.
+  static double? parseBar(List<int> packet) {
+    if (packet.length < 2) return null;
+    var raw = (packet[0] << 8) | packet[1];
+    if (raw >= 0x8000) raw -= 0x10000;
+    return raw / 1000;
+  }
+
+  @override
+  PressurePacket? parse(List<int> packet) {
+    final bar = parseBar(packet);
+    return bar == null ? null : PressurePacket(bar);
+  }
+}
+
+/// Bookoo Espresso Monitor. Protocol from Bookoo's own repository
+/// (github.com/BooKooCode/OpenSource `espresso_monitor/protocols.md`, MIT,
+/// read 2026-11-28), name test as in Beanconqueror (bookooPressure.ts):
+///
+/// - Name contains "bookoo_em" (any case).
+/// - Service 0FFF; commands to FF01, readings notified on FF02.
+/// - Readings only flow after "start extraction" `02 0C 01 00 00 00 0F`;
+///   "stop extraction" is `02 0C 00 00 00 00 0E` (last byte = XOR).
+/// - Reading, 10 bytes: `02 1B 00 00`, pressure × 100 in bar (unsigned
+///   16-bit big-endian), battery %, three zero bytes.
+/// - No zero command (the maker: not open yet).
+///
+/// Like Beanconqueror only the length is checked, not the header. Not
+/// checked on a real monitor yet.
+class BookooMonitorDriver extends PressureDriver {
+  const BookooMonitorDriver();
+
+  static final service = Uuid.parse('0fff');
+  static final command = Uuid.parse('ff01');
+  static final data = Uuid.parse('ff02');
+
+  static const start = [0x02, 0x0C, 0x01, 0x00, 0x00, 0x00, 0x0F];
+  static const stop = [0x02, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x0E];
+
+  /// Also keeps the monitor out of the Bookoo scales (their names start
+  /// with "bookoo" too).
+  static bool isMonitor(String name) =>
+      name.toLowerCase().contains('bookoo_em');
+
+  @override
+  String get brand => 'Bookoo';
+  @override
+  bool matches(String name) => isMonitor(name);
+  @override
+  Uuid get serviceUuid => service;
+  @override
+  Uuid get notifyUuid => data;
+  @override
+  Uuid? get writeUuid => command;
+  @override
+  bool get writeWithResponse => true;
+  @override
+  List<int>? get startCommand => start;
+  @override
+  List<int>? get stopCommand => stop;
+
+  @override
+  PressurePacket? parse(List<int> p) {
+    if (p.length != 10) return null;
+    final battery = p[6];
+    return PressurePacket(
+      ((p[4] << 8) | p[5]) / 100,
+      battery: battery <= 100 ? battery : null,
+    );
+  }
+}
+
+/// A Bluetooth LE pressure sensor of any supported family (Pressensor,
+/// Bookoo Espresso Monitor); the driver follows the sensor's name.
+class BlePressureSensor extends PressureSensor {
+  BlePressureSensor({FlutterReactiveBle? ble})
+    : _ble = ble ?? FlutterReactiveBle() {
     unawaited(_loadRemembered());
   }
 
-  static final serviceUuid = Uuid.parse('873ae82a-4c5a-4342-b539-9d900bf7ebd0');
-  static final pressureUuid = Uuid.parse(
-    '873ae82b-4c5a-4342-b539-9d900bf7ebd0',
-  );
-  static final zeroUuid = Uuid.parse('873ae82c-4c5a-4342-b539-9d900bf7ebd0');
+  static const drivers = <PressureDriver>[
+    PressensorDriver(),
+    BookooMonitorDriver(),
+  ];
+
+  /// The driver for an advertised name, null = no supported sensor.
+  static PressureDriver? driverFor(String? name) {
+    if (name == null) return null;
+    for (final d in drivers) {
+      if (d.matches(name)) return d;
+    }
+    return null;
+  }
+
+  /// Whether an advertised name is a supported pressure sensor.
+  static bool matches(String name) => driverFor(name) != null;
+
   static final _batteryService = Uuid.parse('180f');
   static final _batteryChar = Uuid.parse('2a19');
 
@@ -111,17 +278,6 @@ class Pressensor extends PressureSensor {
 
   static const _scanTimeout = Duration(seconds: 15);
   static const _connectTimeout = Duration(seconds: 10);
-
-  /// Whether an advertised name is a Pressensor.
-  static bool matches(String name) => name.toUpperCase().contains('PRS');
-
-  /// Millibar packet → bar; null for a packet too short to read.
-  static double? parse(List<int> packet) {
-    if (packet.length < 2) return null;
-    var raw = (packet[0] << 8) | packet[1];
-    if (raw >= 0x8000) raw -= 0x10000;
-    return raw / 1000;
-  }
 
   final FlutterReactiveBle _ble;
   late final BleRadioScan _radio = BleRadioScan.of(_ble);
@@ -135,11 +291,16 @@ class Pressensor extends PressureSensor {
   @override
   String? get deviceName => _deviceName;
 
-  @override
-  String get shortName => 'Pressensor';
+  PressureDriver? get _driver => driverFor(_deviceName);
 
   @override
-  String? get logoAsset => 'assets/pressensor/logo.png';
+  String get shortName => _driver?.brand ?? 'Sensor';
+
+  @override
+  String? get logoAsset => _driver?.logoAsset;
+
+  @override
+  bool get canZero => _driver?.zeroCommand != null;
 
   @override
   String? get rememberedId => _deviceId;
@@ -175,7 +336,7 @@ class Pressensor extends PressureSensor {
   int _session = 0;
 
   static void _log(String message) {
-    debugPrint('Pressensor: $message');
+    debugPrint('PressureSensor: $message');
     ConnectionLog.write('pressure', message);
   }
 
@@ -200,7 +361,7 @@ class Pressensor extends PressureSensor {
       ];
       notifyListeners();
     } catch (e) {
-      debugPrint('Pressensor: known sensors unreadable: $e');
+      debugPrint('PressureSensor: known sensors unreadable: $e');
     }
   }
 
@@ -277,7 +438,7 @@ class Pressensor extends PressureSensor {
     }
   }
 
-  // The remembered sensor wins; otherwise the first Pressensor nearby.
+  // The remembered sensor wins; otherwise the first supported one nearby.
   Future<ScaleCandidate?> _find() async {
     final done = Completer<ScaleCandidate?>();
     late final StreamSubscription<DiscoveredDevice> sub;
@@ -351,22 +512,28 @@ class Pressensor extends PressureSensor {
   }
 
   Future<void> _setUp(String id) async {
+    final driver = _driver;
+    if (driver == null) throw Exception('no driver for $_deviceName');
     final pressure = QualifiedCharacteristic(
-      serviceId: serviceUuid,
-      characteristicId: pressureUuid,
+      serviceId: driver.serviceUuid,
+      characteristicId: driver.notifyUuid,
       deviceId: id,
     );
     await _notifySub?.cancel();
     _notifySub = _ble.subscribeToCharacteristic(pressure).listen((packet) {
-      final value = parse(packet);
-      if (value == null) return;
-      _bar = value;
-      _readings.add(PressureReading(value, DateTime.now()));
+      final reading = driver.parse(packet);
+      if (reading == null) return;
+      _bar = reading.bar;
+      if (reading.battery != null) _battery = reading.battery;
+      _readings.add(PressureReading(reading.bar, DateTime.now()));
       notifyListeners();
-    }, onError: (Object e) => debugPrint('Pressensor: notify error $e'));
-    // Like Beanconqueror: zero once right after connecting (no pressure on
-    // the sensor at that moment).
-    unawaited(Future<void>.delayed(const Duration(seconds: 1), () => zero()));
+    }, onError: (Object e) => debugPrint('PressureSensor: notify error $e'));
+    final start = driver.startCommand;
+    if (start != null) await _write(id, driver, start);
+    if (driver.zeroOnConnect) {
+      unawaited(Future<void>.delayed(const Duration(seconds: 1), () => zero()));
+    }
+    if (!driver.batteryService) return;
     final battery = QualifiedCharacteristic(
       serviceId: _batteryService,
       characteristicId: _batteryChar,
@@ -380,7 +547,7 @@ class Pressensor extends PressureSensor {
           notifyListeners();
         }
       } catch (e) {
-        debugPrint('Pressensor: battery read failed $e');
+        debugPrint('PressureSensor: battery read failed $e');
       }
     }
 
@@ -474,24 +641,31 @@ class Pressensor extends PressureSensor {
     }
   }
 
+  Future<void> _write(String id, PressureDriver driver, List<int> value) {
+    final char = QualifiedCharacteristic(
+      serviceId: driver.serviceUuid,
+      characteristicId: driver.writeUuid!,
+      deviceId: id,
+    );
+    return driver.writeWithResponse
+        ? _ble.writeCharacteristicWithResponse(char, value: value)
+        : _ble.writeCharacteristicWithoutResponse(char, value: value);
+  }
+
   @override
   Future<void> zero() async {
     final id = _deviceId;
+    final driver = _driver;
+    final command = driver?.zeroCommand;
     if (id == null ||
+        command == null ||
         !isConnected && _connection != ScaleConnection.connecting) {
       return;
     }
     try {
-      await _ble.writeCharacteristicWithoutResponse(
-        QualifiedCharacteristic(
-          serviceId: serviceUuid,
-          characteristicId: zeroUuid,
-          deviceId: id,
-        ),
-        value: const [0],
-      );
+      await _write(id, driver!, command);
     } catch (e) {
-      debugPrint('Pressensor: zero failed $e');
+      debugPrint('PressureSensor: zero failed $e');
     }
   }
 
@@ -509,6 +683,13 @@ class Pressensor extends PressureSensor {
   @override
   Future<void> disconnect() async {
     _session++;
+    // Tell the sensor to stop sending (Bookoo), best effort.
+    final id = _deviceId, driver = _driver, stop = _driver?.stopCommand;
+    if (isConnected && id != null && stop != null) {
+      try {
+        await _write(id, driver!, stop).timeout(const Duration(seconds: 1));
+      } catch (_) {}
+    }
     await _teardown();
     _set(ScaleConnection.disconnected);
   }

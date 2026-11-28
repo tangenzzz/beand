@@ -2,16 +2,9 @@ import 'package:beand/screens/live/espresso/espresso_home.dart';
 import 'package:beand/sensors/pressure_sensor.dart';
 import 'package:beand/theme/app_theme.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-/// No Bluetooth at all; the logo test never touches it.
-class _NoBle implements FlutterReactiveBle {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 // User 2026-11-23: the Pressensor's own logo in the command row — in its
 // colours while connected, grey like the other icons otherwise.
@@ -20,7 +13,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('the Pressensor brings its logo, and it is a bundled asset', () async {
-    final asset = Pressensor(ble: _NoBle()).logoAsset;
+    final asset = const PressensorDriver().logoAsset;
     expect(asset, 'assets/pressensor/logo.png');
     final data = await rootBundle.load(asset!);
     expect(data.lengthInBytes, greaterThan(1000));

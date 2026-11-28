@@ -17,7 +17,7 @@ import 'shot_setup.dart';
 ///
 /// The user starts and stops the shot in the app; the app is the clock.
 /// What is connected is recorded alongside: the Bluetooth scale gives the
-/// yield and its flow, a pressure sensor (Pressensor) the pressure. With
+/// yield and its flow, a pressure sensor (Pressensor, Bookoo) the pressure. With
 /// neither, only the time is measured, and yield and time can be entered in
 /// the Post card.
 ///

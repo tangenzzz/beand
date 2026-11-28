@@ -320,7 +320,7 @@ Future<void> main() async {
   espressoSetup.gear = gear;
   await espressoSetup.restoreFromLastShot(database);
   shotSetups.espresso = espressoSetup;
-  final pressureSensor = Pressensor();
+  final pressureSensor = BlePressureSensor();
   final espresso = EspressoShotService(
     scale: scale.bluetooth,
     sensor: pressureSensor,

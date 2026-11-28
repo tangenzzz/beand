@@ -23,8 +23,12 @@ class BookooDriver extends ScaleDriver {
   @override
   String get brand => 'Bookoo';
 
+  /// The Espresso Monitor ("BOOKOO_EM…") is a pressure sensor, not a scale.
   @override
-  bool matches(String name) => name.toLowerCase().startsWith('bookoo');
+  bool matches(String name) {
+    final n = name.toLowerCase();
+    return n.startsWith('bookoo') && !n.contains('bookoo_em');
+  }
 
   @override
   ScaleChannels pick(Characteristic? Function(String uuid) find) {

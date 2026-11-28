@@ -70,7 +70,7 @@ void main() {
     () async {
       final radio = _Radio();
       final scale = BleScale(ble: radio);
-      final sensor = Pressensor(ble: radio);
+      final sensor = BlePressureSensor(ble: radio);
       await _tick();
 
       final scales = <String>[];
@@ -103,7 +103,7 @@ void main() {
     () async {
       final radio = _Radio();
       final scale = BleScale(ble: radio);
-      final sensor = Pressensor(ble: radio);
+      final sensor = BlePressureSensor(ble: radio);
       await _tick();
       final sub = scale.scan().listen((_) {});
       await _tick();
@@ -124,7 +124,7 @@ void main() {
 
   test('known sensors: pick one, none, rename, forget', () async {
     final radio = _Radio();
-    final sensor = Pressensor(ble: radio);
+    final sensor = BlePressureSensor(ble: radio);
     await _tick();
     unawaited(
       sensor.connectTo(const ScaleCandidate(id: 'a', name: 'PRS-A', rssi: -50)),
@@ -151,7 +151,7 @@ void main() {
     expect(sensor.displayName, 'Group head');
 
     // Survives a restart.
-    final again = Pressensor(ble: _Radio());
+    final again = BlePressureSensor(ble: _Radio());
     await _tick();
     expect(again.rememberedId, 'b');
     expect(again.knownSensors.map((k) => k.displayName), [

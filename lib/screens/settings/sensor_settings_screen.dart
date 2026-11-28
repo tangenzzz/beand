@@ -315,12 +315,13 @@ class _SensorCardState extends State<_SensorCard> {
                     ),
                   ),
                 ),
-                AppButton(
-                  label: 'Set zero',
-                  expand: false,
-                  height: 40,
-                  onPressed: sensor.zero,
-                ),
+                if (sensor.canZero)
+                  AppButton(
+                    label: 'Set zero',
+                    expand: false,
+                    height: 40,
+                    onPressed: sensor.zero,
+                  ),
               ],
             ),
           ],
@@ -409,7 +410,7 @@ class _SensorCardState extends State<_SensorCard> {
           if (others.isEmpty) _hint(known.isNotEmpty),
           const SizedBox(height: 4),
           Text(
-            'Supported: Pressensor. Close other apps that use the sensor '
+            'Supported: Pressensor, Bookoo Espresso Monitor. Close other apps that use the sensor '
             'first.',
             style: TextStyle(color: colors.textTertiary, fontSize: 12),
           ),

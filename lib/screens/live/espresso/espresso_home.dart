@@ -22,7 +22,7 @@ import '../temperature_ring.dart';
 
 // Home → Espresso: an espresso machine the app does not talk to. Shots are
 // logged by hand in the same Pre/Live/Post cards as on the machines; a
-// Bluetooth scale and a pressure sensor (Pressensor) are optional and only
+// Bluetooth scale and a pressure sensor (Pressensor, Bookoo) are optional and only
 // add their curves. No profiles.
 class EspressoHome extends StatelessWidget {
   const EspressoHome({super.key});
@@ -463,7 +463,8 @@ class _EspressoCommandRow extends StatelessWidget {
                 ),
               ),
               if (sensor.isConnected) ...[
-                option('zero', Icons.exposure_zero, 'Set zero'),
+                if (sensor.canZero)
+                  option('zero', Icons.exposure_zero, 'Set zero'),
                 option('disconnect', Icons.link_off, 'Disconnect'),
               ],
               option('forget', Icons.delete_outline, 'Forget sensor'),
