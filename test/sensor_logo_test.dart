@@ -19,6 +19,14 @@ void main() {
     expect(data.lengthInBytes, greaterThan(1000));
   });
 
+  // User 2026-11-30: Bookoo sent the "BK" mark and agreed to its use.
+  test('the Bookoo monitor brings the BK mark, a bundled asset', () async {
+    final asset = const BookooMonitorDriver().logoAsset;
+    expect(asset, 'assets/bookoo/logo.png');
+    final data = await rootBundle.load(asset!);
+    expect(data.lengthInBytes, greaterThan(1000));
+  });
+
   Future<void> pump(WidgetTester tester, {required bool colored}) =>
       tester.pumpWidget(
         MaterialApp(

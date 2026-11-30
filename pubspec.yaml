@@ -127,6 +127,8 @@ flutter:
     - assets/icons/gear/
     # Pressensor logo, not GPL (see assets/pressensor/README.md)
     - assets/pressensor/logo.png
+    # Bookoo "BK" mark, not GPL (see assets/bookoo/README.md)
+    - assets/bookoo/logo.png
     # History badge glyphs
     - assets/badges/portafilter.svg
     # Coastlines and country outlines for the coffee map, Natural Earth

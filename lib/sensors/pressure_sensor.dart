@@ -198,6 +198,7 @@ class PressensorDriver extends PressureDriver {
 /// - Reading, 10 bytes: `02 1B 00 00`, pressure × 100 in bar (unsigned
 ///   16-bit big-endian), battery %, three zero bytes.
 /// - No zero command (the maker: not open yet).
+/// - Logo: Bookoo's "BK" mark, used with permission.
 ///
 /// Like Beanconqueror only the length is checked, not the header. Not
 /// checked on a real monitor yet.
@@ -218,6 +219,9 @@ class BookooMonitorDriver extends PressureDriver {
 
   @override
   String get brand => 'Bookoo';
+  // The "BK" mark, with Bookoo's permission (2026-11-30).
+  @override
+  String? get logoAsset => 'assets/bookoo/logo.png';
   @override
   bool matches(String name) => isMonitor(name);
   @override

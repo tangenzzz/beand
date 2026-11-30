@@ -123,7 +123,7 @@ void main() {
     );
     expect(sensor.connection, ScaleConnection.connected);
     expect(sensor.shortName, 'Bookoo');
-    expect(sensor.logoAsset, isNull);
+    expect(sensor.logoAsset, 'assets/bookoo/logo.png');
     expect(sensor.canZero, isFalse);
     expect(radio.subscribed, [BookooMonitorDriver.data]);
     expect(radio.writes, [
