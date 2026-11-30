@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../database/database.dart';
+import '../../models/espresso_style.dart';
 import '../../models/coffee.dart';
 import '../../models/shot_phases.dart';
 import '../../models/taste_profile.dart';
@@ -112,6 +113,10 @@ class _ShotDetailScreenState extends State<ShotDetailScreen> {
   Timer? _numbersDebounce;
   // The temperature chart of Decent files: folded away by default.
   bool _temperatureOpen = false;
+  // Espresso family of the shot (Lever, Blooming, …), from its profile.
+  EspressoStyle? _style;
+  // What [_style] was computed from — recomputed only when that changes.
+  Object? _styleKey;
 
   @override
   void initState() {
@@ -119,12 +124,28 @@ class _ShotDetailScreenState extends State<ShotDetailScreen> {
     _sub = _db.watchShotEntry(widget.shotId).listen((entry) {
       if (!mounted) return;
       setState(() => _entry = entry);
+      if (entry != null) _updateStyle(entry.shot);
     });
     _loadReadings();
     _beansSub = _db.watchBeans().listen((beans) {
       if (!mounted) return;
       setState(() => _beanList = beans);
     });
+  }
+
+  Future<void> _updateStyle(Shot shot) async {
+    final key = (
+      shot.profileJson,
+      shot.profileName,
+      shot.doseGrams,
+      shot.finalWeight,
+      shot.machine,
+    );
+    if (key == _styleKey) return;
+    _styleKey = key;
+    final style = await espressoStyleOfShot(_db, shot);
+    if (!mounted || key != _styleKey) return;
+    setState(() => _style = style);
   }
 
   void _loadReadings() {
@@ -825,11 +846,20 @@ class _ShotDetailScreenState extends State<ShotDetailScreen> {
                                   fontSize: 12,
                                 ),
                               ),
-                            if ((bean != null || editable) &&
-                                profile.isNotEmpty) ...[
+                            if (((bean != null || editable) &&
+                                    profile.isNotEmpty) ||
+                                _style != null) ...[
                               const SizedBox(height: 2),
                               Text(
-                                profile,
+                                // Profile and its espresso family; without
+                                // a bean the profile is the title above,
+                                // so only the family is left here.
+                                [
+                                  if ((bean != null || editable) &&
+                                      profile.isNotEmpty)
+                                    profile,
+                                  ?_style?.label,
+                                ].join(' · '),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(

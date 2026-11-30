@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../../database/database.dart';
 import '../../models/machine_profile.dart';
+import '../../models/espresso_style.dart';
 import '../../models/profile_detail.dart';
 import '../../models/profile_draft.dart';
 import '../../models/setpoint_curve.dart';
@@ -421,6 +422,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                       finalWeight:
                           detail?.finalWeight ?? widget.summary.finalWeight,
                       stageCount: detail?.stages.length,
+                      style: detail == null
+                          ? null
+                          : espressoStyleOf(detail).label,
                     ),
                     if (detail != null) ...[
                       _DescriptionSection(
@@ -550,6 +554,7 @@ class _Header extends StatelessWidget {
     required this.temperature,
     required this.finalWeight,
     required this.stageCount,
+    required this.style,
   });
 
   final String hostname;
@@ -563,6 +568,8 @@ class _Header extends StatelessWidget {
   final double temperature;
   final double finalWeight;
   final int? stageCount;
+  // Espresso family read from the stages (Lever, Blooming, …).
+  final String? style;
 
   @override
   Widget build(BuildContext context) {
@@ -665,6 +672,7 @@ class _Header extends StatelessWidget {
               _Fact('Temperature', formatNumber(temperature), '°C'),
               _Fact('Yield', formatNumber(finalWeight), 'g'),
               _Fact('Stages', stageCount?.toString() ?? '–', ''),
+              _Fact('Style', style ?? '–', ''),
             ],
           ),
         ),
@@ -688,25 +696,31 @@ class _Fact extends StatelessWidget {
         children: [
           _SectionLabel(label),
           const SizedBox(height: 3),
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: value,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                if (unit.isNotEmpty)
+          // "Blooming" is the widest value; a quarter of a small phone is
+          // tight for it.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(
+                children: [
                   TextSpan(
-                    text: ' $unit',
-                    style: TextStyle(
-                      color: context.colors.textSecondary,
-                      fontSize: 12,
+                    text: value,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-              ],
+                  if (unit.isNotEmpty)
+                    TextSpan(
+                      text: ' $unit',
+                      style: TextStyle(
+                        color: context.colors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ],
