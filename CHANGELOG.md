@@ -6,12 +6,32 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-11-30
+
 ### Added
-- Scales: DiFluid Microbalance / Microbalance Ti, Varia AKU, Eureka Precisa /
-  Solobarista and Timemore (Black Mirror Dot, Basic with Bluetooth). Not yet
-  tested on real scales. What a scale sends goes into a packet file of its
-  own, shared along with the Diagnostics log. DiFluid's own flow can be used
-  instead of the app's.
+- Statistics: activity, beans, gear, profiles
+- Coffee origins: countries, regions, varieties
+- Espresso mode for machines without app connection
+- Espresso style per profile and shot
+- Pressure sensors: Pressensor, Bookoo Espresso Monitor
+- Scales: DiFluid Microbalance, Varia AKU, Eureka Precisa / Solobarista, Timemore (not yet tested)
+- Drag rating: seven axes, auto stars
+- Quick setup for shots brewed while the app was closed
+- Pour over profiles: up to ten pours
+- History: machine badge per view
+- Own name for the Espresso view
+
+### Changed
+- Compare: cursor across the longer shot
+- Post card: empty after Save, with Undo
+- Shot chart: no trailing retraction
+- Snackbars: hide after 3 s
+
+### Fixed
+- Grind display for rotary grinders
+- Pour over grind restored
+- Freeze when connecting to the Meticulous
+- Bean link import: retry when rate-limited
 
 ## [0.9.3] - 2026-11-17
 
@@ -57,6 +77,7 @@ uses [Semantic Versioning](https://semver.org/).
 
 First public release (pre-release).
 
+[0.9.4]: https://github.com/tangenzzz/beand/releases/tag/v0.9.4
 [0.9.3]: https://github.com/tangenzzz/beand/releases/tag/v0.9.3
 [0.9.2]: https://github.com/tangenzzz/beand/releases/tag/v0.9.2
 [0.9.1]: https://github.com/tangenzzz/beand/releases/tag/v0.9.1
