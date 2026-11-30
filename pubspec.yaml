@@ -129,6 +129,7 @@ flutter:
     - assets/pressensor/logo.png
     # Bookoo "BK" mark, not GPL (see assets/bookoo/README.md)
     - assets/bookoo/logo.png
+    - assets/bookoo/logo_white.png
     # History badge glyphs
     - assets/badges/portafilter.svg
     # Coastlines and country outlines for the coffee map, Natural Earth

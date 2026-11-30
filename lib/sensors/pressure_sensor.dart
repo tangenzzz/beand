@@ -36,6 +36,9 @@ abstract class PressureSensor extends ChangeNotifier {
   /// The maker's logo for the command row (asset path), null = speed icon.
   String? get logoAsset => null;
 
+  /// The logo's variant for dark themes, null = [logoAsset] there too.
+  String? get logoAssetOnDark => null;
+
   int? get batteryPercent => null;
 
   /// Last reading, null before the first one.
@@ -107,6 +110,9 @@ abstract class PressureDriver {
 
   /// The maker's logo (asset path), null = speed icon.
   String? get logoAsset => null;
+
+  /// Its variant for dark themes, null = [logoAsset] there too.
+  String? get logoAssetOnDark => null;
 
   bool matches(String name);
 
@@ -222,6 +228,9 @@ class BookooMonitorDriver extends PressureDriver {
   // The "BK" mark, with Bookoo's permission (2026-11-30).
   @override
   String? get logoAsset => 'assets/bookoo/logo.png';
+  // White on the dark themes (user 2026-11-30).
+  @override
+  String? get logoAssetOnDark => 'assets/bookoo/logo_white.png';
   @override
   bool matches(String name) => isMonitor(name);
   @override
@@ -302,6 +311,9 @@ class BlePressureSensor extends PressureSensor {
 
   @override
   String? get logoAsset => _driver?.logoAsset;
+
+  @override
+  String? get logoAssetOnDark => _driver?.logoAssetOnDark;
 
   @override
   bool get canZero => _driver?.zeroCommand != null;

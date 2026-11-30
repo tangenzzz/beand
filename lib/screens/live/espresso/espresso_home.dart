@@ -358,6 +358,7 @@ class _EspressoCommandRow extends StatelessWidget {
             ? null
             : SensorLogo(
                 asset: sensor.logoAsset!,
+                darkAsset: sensor.logoAssetOnDark,
                 colored: sensor.isConnected && !lowSensorBattery,
               ),
         label: sensorLabel,
@@ -499,15 +500,24 @@ class _EspressoCommandRow extends StatelessWidget {
 /// from the surrounding [IconTheme] (grey when not connected, red on a low
 /// battery) — so it reads like the icons beside it.
 class SensorLogo extends StatelessWidget {
-  const SensorLogo({super.key, required this.asset, required this.colored});
+  const SensorLogo({
+    super.key,
+    required this.asset,
+    required this.colored,
+    this.darkAsset,
+  });
 
   final String asset;
   final bool colored;
 
+  /// Shown instead of [asset] on the dark themes (e.g. Bookoo's white mark).
+  final String? darkAsset;
+
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final image = Image.asset(
-      asset,
+      dark ? darkAsset ?? asset : asset,
       key: ValueKey(colored ? 'sensor-logo-colored' : 'sensor-logo-plain'),
       height: 24,
       filterQuality: FilterQuality.medium,

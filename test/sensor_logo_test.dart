@@ -54,4 +54,29 @@ void main() {
       const ColorFilter.mode(Colors.grey, BlendMode.srcIn),
     );
   });
+
+  testWidgets('Bookoo: green mark on Light, white on Dark and Black', (
+    tester,
+  ) async {
+    for (final (variant, expected) in [
+      (AppThemeVariant.light, 'assets/bookoo/logo.png'),
+      (AppThemeVariant.dark, 'assets/bookoo/logo_white.png'),
+      (AppThemeVariant.black, 'assets/bookoo/logo_white.png'),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(variant: variant),
+          home: const SensorLogo(
+            asset: 'assets/bookoo/logo.png',
+            darkAsset: 'assets/bookoo/logo_white.png',
+            colored: true,
+          ),
+        ),
+      );
+      // MaterialApp fades between themes.
+      await tester.pumpAndSettle();
+      final image = tester.widget<Image>(find.byType(Image)).image;
+      expect((image as AssetImage).assetName, expected, reason: '$variant');
+    }
+  });
 }
