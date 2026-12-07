@@ -1,6 +1,7 @@
 import 'package:beand/machines/espresso_machine.dart';
 import 'package:beand/machines/gaggimate/gaggimate_service.dart';
 import 'package:beand/database/database.dart';
+import 'package:beand/screens/beans/bean_widgets.dart';
 import 'package:beand/screens/beans/beans_tab.dart';
 import 'package:beand/services/app_settings.dart';
 import 'package:beand/services/meticulous_socket_service.dart';
@@ -227,6 +228,13 @@ void main() {
           emptiedAt: Value(DateTime(2026, 10, 1)),
         ),
       );
+      await db.insertBean(
+        BeansCompanion.insert(
+          openedAt: Value(DateTime(2025)),
+          name: 'Aricha',
+          emptiedAt: Value(DateTime(2025, 3, 4)),
+        ),
+      );
     });
 
     await tester.pumpWidget(
@@ -266,9 +274,32 @@ void main() {
     }
 
     // All by default.
-    for (final name in ['Kiambu', 'Gesha', 'Lekempti']) {
+    for (final name in ['Kiambu', 'Gesha', 'Lekempti', 'Aricha']) {
       expect(find.text(name), findsOneWidget);
     }
+    // Used-up bags: compact rows below the full ones of the roaster, even
+    // when their name sorts first.
+    for (final name in ['Lekempti', 'Aricha']) {
+      expect(
+        find.ancestor(
+          of: find.text(name),
+          matching: find.byType(FinishedBeanRow),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(
+      find.ancestor(of: find.text('Kiambu'), matching: find.byType(BeanRow)),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(find.text('Aricha')).dy,
+      greaterThan(tester.getTopLeft(find.text('Kiambu')).dy),
+    );
+    expect(
+      tester.getSize(find.byType(FinishedBeanRow).first).height,
+      lessThan(tester.getSize(find.byType(BeanRow).first).height),
+    );
     await pick('Open');
     expect(find.text('Kiambu'), findsOneWidget);
     expect(find.text('Gesha'), findsNothing);
@@ -283,5 +314,12 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);
     await db.close();
+  });
+
+  test('finished label: month this year, month and year before', () {
+    final now = DateTime(2026, 12, 7);
+    expect(finishedLabel(null, now), isNull);
+    expect(finishedLabel(DateTime(2026, 11, 3), now), 'Nov');
+    expect(finishedLabel(DateTime(2025, 3, 4), now), 'Mar 2025');
   });
 }

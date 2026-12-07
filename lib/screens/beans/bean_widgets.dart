@@ -402,6 +402,102 @@ class BeanRow extends StatelessWidget {
   }
 }
 
+/// Compact row for a used-up bag in the bean list: a smaller, faded photo,
+/// the name and the month it ran out, so finished coffees take little room
+/// next to the full rows ([BeanRow]). The photo sits centered under the big
+/// photos of the full rows; long press on it releases the bag again.
+class FinishedBeanRow extends StatelessWidget {
+  const FinishedBeanRow({
+    super.key,
+    required this.bean,
+    required this.onTap,
+    this.onPhotoLongPress,
+    this.now,
+  });
+
+  final Bean bean;
+  final VoidCallback onTap;
+  final VoidCallback? onPhotoLongPress;
+  // Only for tests: decides when the year is shown.
+  final DateTime? now;
+
+  static const photoSize = 32.0;
+  static const height = 38.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final showStock = context.watch<AppSettings>().showBeanStock;
+    // Same center as the full row's photo (56 with stock ring, else 52).
+    final bigPhoto = showStock ? 56.0 : 52.0;
+    final lead = AppSpacing.dividerInset + (bigPhoto - photoSize) / 2;
+    final when = finishedLabel(bean.emptiedAt, now ?? DateTime.now());
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: height,
+        child: Padding(
+          padding: EdgeInsets.only(left: lead, right: AppSpacing.dividerInset),
+          child: Row(
+            children: [
+              _LongPress(
+                onLongPress: onPhotoLongPress,
+                child: Opacity(
+                  opacity: 0.5,
+                  child: BeanThumbnail(
+                    path: bean.photoPath,
+                    size: photoSize,
+                    circle: true,
+                  ),
+                ),
+              ),
+              SizedBox(width: 14 + (bigPhoto - photoSize) / 2),
+              Expanded(
+                child: Text(
+                  bean.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: colors.textSecondary, fontSize: 13),
+                ),
+              ),
+              if (when != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  when,
+                  style: TextStyle(color: colors.textSecondary, fontSize: 11),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+const _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// Month a bag ran out: „Nov“ this year, „Nov 2025“ before. null without a
+/// date (empty by calculation only).
+String? finishedLabel(DateTime? emptiedAt, DateTime now) {
+  if (emptiedAt == null) return null;
+  final month = _monthNames[emptiedAt.month - 1];
+  return emptiedAt.year == now.year ? month : '$month ${emptiedAt.year}';
+}
+
 // Long-press on part of the row; without a handler just the child (then
 // the whole row gets the tap).
 class _LongPress extends StatelessWidget {

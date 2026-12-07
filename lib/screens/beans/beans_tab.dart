@@ -17,6 +17,7 @@ import '../../widgets/underline_select.dart';
 import 'bean_filter.dart';
 import 'bean_filter_sheet.dart';
 import 'bean_form_screen.dart';
+import 'bean_stock.dart';
 import 'bean_widgets.dart';
 
 class BeansTab extends StatefulWidget {
@@ -411,6 +412,8 @@ class _BeanListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final byBag = {for (final r in rows) r.bag.id: r};
+    final stock = context.watch<AppSettings>().showBeanStock;
+    bool usedUp(Bean b) => beanUsedUp(b, usage, stock: stock);
     final groups = groupBeansByRoaster(rows.map((r) => r.bag));
     return Container(
       padding: const EdgeInsets.only(bottom: 6),
@@ -473,7 +476,8 @@ class _BeanListTile extends StatelessWidget {
                 color: context.colors.divider,
               ),
             BeanGroupHeader(groups[g].roaster),
-            for (final bean in groups[g].beans)
+            // Full bags first, used-up ones below as compact rows.
+            for (final bean in groups[g].beans.where((b) => !usedUp(b)))
               BeanRow(
                 bean: bean,
                 usage: usage,
@@ -484,6 +488,13 @@ class _BeanListTile extends StatelessWidget {
                 onFrozenLongPress: () => onThaw(bean),
                 onFreshLongPress: () => onFreeze(bean),
               ),
+            for (final bean in groups[g].beans.where(usedUp))
+              FinishedBeanRow(
+                bean: bean,
+                onTap: () => onTap(bean),
+                onPhotoLongPress: () => onToggleEmpty(bean),
+              ),
+            if (groups[g].beans.any(usedUp)) const SizedBox(height: 6),
           ],
         ],
       ),
