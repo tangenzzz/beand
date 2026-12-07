@@ -13,7 +13,9 @@ enum MachineAlert {
   bagEmpty('Bag empty'),
   // Paper filters down to [filtersLowAt] (My Coffee Desk →
   // Filters → Stock). Last again: the ids follow the index.
-  filtersLow('Filters low');
+  filtersLow('Filters low'),
+  // A bag nearly empty: plans to finish it (BagPlanService). Last again.
+  bagPlan('Finish the bag');
 
   const MachineAlert(this.label);
   final String label;

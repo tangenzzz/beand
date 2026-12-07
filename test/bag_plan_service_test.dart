@@ -1,0 +1,193 @@
+import 'package:beand/database/database.dart';
+import 'package:beand/models/bag_plan.dart';
+import 'package:beand/screens/beans/bag_plan_section.dart';
+import 'package:beand/screens/live/plan_dose_hint.dart';
+import 'package:beand/services/app_settings.dart';
+import 'package:beand/services/bag_plan_service.dart';
+import 'package:beand/theme/app_theme.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  late AppDatabase db;
+  late BagPlanService service;
+  late List<(String, List<String>)> told;
+  final now = DateTime(2026, 12, 7, 9);
+
+  Future<void> settle() async {
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
+  Future<int> bag(double weight) async => (await db.insertBean(
+    BeansCompanion.insert(
+      openedAt: Value(DateTime(2026)),
+      name: 'Gatomboya',
+      weightGrams: Value(weight),
+    ),
+  )).id;
+
+  Future<void> shot(
+    int? bean,
+    double dose, {
+    DateTime? at,
+    bool pourOver = false,
+  }) => db
+      .into(db.shots)
+      .insert(
+        ShotsCompanion.insert(
+          timestamp: at ?? now,
+          beanId: Value(bean),
+          doseGrams: Value(dose),
+          profileName: Value(pourOver ? 'V60' : 'Slow Bloom'),
+          machine: Value(pourOver ? 'pourover' : 'meticulous'),
+          finalWeight: Value(pourOver ? dose * 16 : 36),
+        ),
+      );
+
+  Future<void> open({SharedPreferences? prefs}) async {
+    service = BagPlanService(
+      database: db,
+      settings: AppSettings(),
+      prefs: prefs,
+      now: () => now,
+      onReady: (bean, plans) async =>
+          told.add((bean.name, [for (final p in plans) planLabel(p)])),
+    )..start();
+    await settle();
+  }
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    told = [];
+  });
+
+  tearDown(() async {
+    service.dispose();
+    await db.close();
+  });
+
+  test('a shot into reach of the plans tells once, with A and B', () async {
+    final id = await bag(130);
+    final old = now.subtract(const Duration(days: 2));
+    await shot(null, 15, at: old, pourOver: true); // the usual pour over
+    for (var i = 0; i < 3; i++) {
+      await shot(id, 18, at: old); // 76 g left
+    }
+    await open();
+    expect(service.leftOf(id), 76);
+    // 76 g is in reach already: nothing said at start.
+    expect(told, isEmpty);
+    expect(service.plansFor(id).first.shots, 4);
+  });
+
+  test('notification when a fresh shot brings the bag into reach', () async {
+    final id = await bag(200);
+    final old = now.subtract(const Duration(days: 2));
+    await shot(null, 15, at: old, pourOver: true);
+    for (var i = 0; i < 5; i++) {
+      await shot(id, 18, at: old); // 110 g left: not yet
+    }
+    await open();
+    expect(service.plansFor(id), isEmpty);
+    await shot(id, 18); // 92 g: still more than five
+    await settle();
+    expect(told, isEmpty);
+    await shot(id, 18); // 74 g
+    await settle();
+    expect(told.single.$1, 'Gatomboya');
+    expect(told.single.$2.first, '4 × 18.5 g');
+  });
+
+  test('a chosen plan counts down and works the doses out anew', () async {
+    final id = await bag(130);
+    final old = now.subtract(const Duration(days: 2));
+    await shot(null, 15, at: old, pourOver: true);
+    for (var i = 0; i < 4; i++) {
+      await shot(id, 18, at: old); // 58 g left
+    }
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await open(prefs: prefs);
+    final b = service.plansFor(id).last; // 2 × 19 g + 20 g
+    expect(planLabel(b), '2 × 19 g + 20 g');
+    service.choose(id, b);
+    expect(service.chosenVariant(id), PlanVariant.b);
+    await shot(id, 19, at: now.add(const Duration(minutes: 1)));
+    await settle();
+    final left = service.activeFor(id)!;
+    expect((left.shots, left.brews), (1, 1));
+    expect(left.shotDose + left.brewDose, closeTo(39, 0.001));
+
+    // Kept over a restart.
+    service.dispose();
+    await open(prefs: prefs);
+    expect(service.chosenVariant(id), PlanVariant.b);
+
+    // Tapping it again takes it back.
+    service.choose(id, b);
+    expect(service.chosenVariant(id), isNull);
+  });
+
+  testWidgets('Beans tab section folds; the Pre card shows dose ×n', (
+    tester,
+  ) async {
+    late int id;
+    await tester.runAsync(() async {
+      id = await bag(130);
+      final old = now.subtract(const Duration(days: 2));
+      await shot(null, 15, at: old, pourOver: true);
+      for (var i = 0; i < 4; i++) {
+        await shot(id, 18, at: old);
+      }
+      await open();
+    });
+    await tester.pumpWidget(
+      ChangeNotifierProvider<BagPlanService>.value(
+        value: service,
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  BagPlanSection(beanId: id),
+                  PlanDoseHint.of(context, id, pourOver: false) ??
+                      const Text('no hint'),
+                  PlanDoseHint.of(context, id, pourOver: true) ??
+                      const Text('no brew hint'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Finish the bag'), findsOneWidget);
+    expect(find.text('2 × 19 g + 20 g'), findsOneWidget);
+    expect(find.textContaining('320 g water · 1:16'), findsOneWidget);
+    expect(find.text('no hint'), findsOneWidget);
+
+    await tester.tap(find.text('2 × 19 g + 20 g'));
+    await tester.pump();
+    expect(find.text('19 g ×2'), findsOneWidget);
+    expect(find.text('20 g ×1'), findsOneWidget);
+    expect(find.text('Finish the bag · plan B'), findsOneWidget);
+
+    await tester.tap(find.byKey(ValueKey('bag-plan-toggle-$id')));
+    await tester.pump();
+    expect(find.text('2 × 19 g + 20 g'), findsNothing);
+    await tester.runAsync(() async {
+      service.dispose();
+      await db.close();
+      db = AppDatabase(NativeDatabase.memory());
+      service = BagPlanService(database: db, settings: AppSettings());
+    });
+    await tester.pumpWidget(const SizedBox());
+  });
+}

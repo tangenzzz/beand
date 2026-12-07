@@ -32,6 +32,7 @@ import 'services/restore_swap.dart';
 import 'services/connection_log.dart';
 import 'services/first_run.dart';
 import 'services/bundled_licenses.dart';
+import 'services/bag_plan_service.dart';
 import 'services/filter_stock_watcher.dart';
 import 'services/gear_store.dart';
 import 'services/grinder_store.dart';
@@ -228,6 +229,16 @@ Future<void> main() async {
     lowAt: () => notificationSettings.filtersLowAt,
     onLow: (g, left) => machineNotifications.filtersLow(g.label, left),
   ).start();
+  // Nearly empty bags: plans to finish them (Beans tab, Pre cards) and
+  // the "Finish the bag" notification.
+  final bagPlans = BagPlanService(
+    database: database,
+    settings: appSettings,
+    prefs: prefs,
+    onReady: (bean, plans) => machineNotifications.bagPlanReady(bean.name, [
+      for (final p in plans) planLabel(p),
+    ]),
+  )..start();
 
   // GaggiMate: only connect if the pill is shown at all — otherwise
   // everyone without a GaggiMate would get a reconnect loop into nowhere.
@@ -392,6 +403,7 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider<HeatingEstimator>.value(value: heatingEstimator),
         ChangeNotifierProvider<GearStore>.value(value: gear),
+        ChangeNotifierProvider<BagPlanService>.value(value: bagPlans),
         ChangeNotifierProvider<GrinderStore>.value(value: grinders),
         ChangeNotifierProvider<WaterStore>.value(value: waters),
         ChangeNotifierProvider<AiSettings>.value(value: aiSettings),

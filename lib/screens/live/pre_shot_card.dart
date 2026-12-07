@@ -22,6 +22,7 @@ import '../../widgets/app_button.dart';
 import 'add_profile_dialog.dart';
 import 'brew_control_button.dart';
 import 'ruler_picker.dart';
+import 'plan_dose_hint.dart';
 import 'tile_title.dart';
 import 'chain_choice.dart';
 import 'grind_from_zero.dart';
@@ -375,6 +376,12 @@ class _PreShotCardState extends State<PreShotCard>
                       valueText: _doseGrams == null
                           ? null
                           : '${_doseGrams!.toStringAsFixed(_doseGrams! % 1 == 0 ? 0 : 1)} g',
+                      // A plan to finish the bag (Beans tab): its dose ×n.
+                      valueSuffix: PlanDoseHint.of(
+                        context,
+                        _selectedBeanId,
+                        pourOver: false,
+                      ),
                       open: _open == _OpenList.dose,
                       onToggle: () => _toggle(_OpenList.dose),
                       onClose: _close,

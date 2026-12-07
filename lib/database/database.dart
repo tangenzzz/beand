@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:clock/clock.dart';
 
+import '../models/bag_plan.dart';
 import '../models/shot_rating.dart';
 import '../models/taste_profile.dart';
 import 'sync_dao.dart';
@@ -821,6 +822,27 @@ class AppDatabase extends _$AppDatabase {
         (rows) => {
           for (final r in rows) r.read<String>('grinder'): r.read<int>('n'),
         },
+      );
+
+  // Every shot and brew with its bean, kind, profile or recipe, dose and (pour
+  // over) water — what the plans to finish a bag go by (BagPlanService).
+  Stream<List<BrewRecord>> watchBrewHistory() =>
+      customSelect(
+        'SELECT timestamp, bean_id, machine, profile_name, dose_grams, '
+        'final_weight FROM shots WHERE deleted_at IS NULL ORDER BY timestamp',
+        readsFrom: {shots},
+      ).watch().map(
+        (rows) => [
+          for (final r in rows)
+            BrewRecord(
+              time: r.read<DateTime>('timestamp'),
+              beanId: r.readNullable<int>('bean_id'),
+              pourOver: r.read<String>('machine') == 'pourover',
+              profile: r.readNullable<String>('profile_name'),
+              dose: r.readNullable<double>('dose_grams'),
+              water: r.readNullable<double>('final_weight'),
+            ),
+        ],
       );
 
   // Every shot and brew that names desk gear (schema 29+), oldest first —

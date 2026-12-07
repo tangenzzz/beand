@@ -14,6 +14,7 @@ import '../../services/app_settings.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/header_icon_button.dart';
 import '../../widgets/underline_select.dart';
+import 'bag_plan_section.dart';
 import 'bean_filter.dart';
 import 'bean_filter_sheet.dart';
 import 'bean_form_screen.dart';
@@ -477,7 +478,7 @@ class _BeanListTile extends StatelessWidget {
               ),
             BeanGroupHeader(groups[g].roaster),
             // Full bags first, used-up ones below as compact rows.
-            for (final bean in groups[g].beans.where((b) => !usedUp(b)))
+            for (final bean in groups[g].beans.where((b) => !usedUp(b))) ...[
               BeanRow(
                 bean: bean,
                 usage: usage,
@@ -488,6 +489,12 @@ class _BeanListTile extends StatelessWidget {
                 onFrozenLongPress: () => onThaw(bean),
                 onFreshLongPress: () => onFreeze(bean),
               ),
+              // Nearly empty: plans to finish it, folding open and shut.
+              BagPlanSection(
+                key: ValueKey('bag-plan-${bean.id}'),
+                beanId: bean.id,
+              ),
+            ],
             for (final bean in groups[g].beans.where(usedUp))
               FinishedBeanRow(
                 bean: bean,

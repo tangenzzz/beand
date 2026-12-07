@@ -27,6 +27,7 @@ import '../../../models/grind_scale.dart';
 import '../chain_choice.dart';
 import '../grind_from_zero.dart';
 import '../grind_panel.dart';
+import '../plan_dose_hint.dart';
 
 enum _OpenList { recipe, bean, dose, grind, chain, water, temp }
 
@@ -284,6 +285,12 @@ class _PreBrewCardState extends State<PreBrewCard> {
                       icon: Icons.balance,
                       label: 'Dose',
                       valueText: dose == null ? null : '${formatGrams(dose)} g',
+                      // A plan to finish the bag (Beans tab): its dose ×n.
+                      valueSuffix: PlanDoseHint.of(
+                        context,
+                        setup.beanId,
+                        pourOver: true,
+                      ),
                       dimValue: locked,
                       enabled: !locked,
                       open: _open == _OpenList.dose,
