@@ -500,6 +500,10 @@ class _BeanListTile extends StatelessWidget {
                 ringFooter: hasPlans(bean)
                     ? BagPlanToggle(beanId: bean.id)
                     : null,
+                // Ring and arrow together fold: a target big enough to hit.
+                onRingFooterTap: hasPlans(bean)
+                    ? () => plans!.toggleCollapsed(bean.id)
+                    : null,
               ),
             ],
             for (final bean in groups[g].beans.where(usedUp))

@@ -788,7 +788,7 @@ void main() {
     await tester.pump();
     expect(setup.doseGrams, 19);
     expect(find.text('19 g'), findsOneWidget);
-    expect(find.text('×3'), findsOneWidget);
+    expect(find.text('× 3'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);

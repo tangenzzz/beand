@@ -41,6 +41,7 @@ class BagPlanService extends ChangeNotifier {
 
   static const _chosenKey = 'bag_plans.chosen';
   static const _collapsedKey = 'bag_plans.collapsed';
+  static const _seenKey = 'bag_plans.seen';
 
   /// A shot older than this is not "just made" (a sync, an import).
   static const recent = Duration(hours: 6);
@@ -60,6 +61,9 @@ class BagPlanService extends ChangeNotifier {
   Map<int, Bean>? _beans;
   final _chosen = <int, ({BagPlan plan, DateTime at})>{};
   final _collapsed = <int>{};
+
+  // Bags whose plans have shown up once: folding them stays.
+  final _seen = <int>{};
   Set<int>? _inReach;
 
   void start() {
@@ -186,14 +190,20 @@ class BagPlanService extends ChangeNotifier {
       stale.forEach(_chosen.remove);
       _save();
     }
+    // Plans showing up for the first time are unfolded, whatever was
+    // folded before; once seen, a fold stays.
+    final first = now.difference(_seen);
+    if (first.isNotEmpty) {
+      _seen.addAll(first);
+      prefs?.setStringList(_seenKey, [for (final id in _seen) '$id']);
+      if (first.any(_collapsed.contains)) {
+        _collapsed.removeAll(first);
+        _saveCollapsed();
+      }
+    }
     // The first reading is what was there before: nothing just happened.
     if (before == null) return;
-    // A bag new in reach shows its plans unfolded, folded earlier or not.
     final fresh = now.difference(before);
-    if (fresh.any(_collapsed.contains)) {
-      _collapsed.removeAll(fresh);
-      _saveCollapsed();
-    }
     for (final id in fresh) {
       final last = records
           .where((r) => r.beanId == id)
@@ -212,6 +222,9 @@ class BagPlanService extends ChangeNotifier {
     if (p == null) return;
     for (final id in p.getStringList(_collapsedKey) ?? const <String>[]) {
       if (int.tryParse(id) case final n?) _collapsed.add(n);
+    }
+    for (final id in p.getStringList(_seenKey) ?? const <String>[]) {
+      if (int.tryParse(id) case final n?) _seen.add(n);
     }
     final raw = p.getString(_chosenKey);
     if (raw == null) return;
@@ -281,24 +294,49 @@ String planGrams(double g) => _g(g);
 /// What a plan is: "Meticulous · Slow Bloom", "Pour over · V60 · 251 g
 /// water · 1:16", "Meticulous + pour over · V60 · 320 g water · 1:16",
 /// "… · 6 g stay".
-String planDetails(BagPlan p, UsualBrew? main, UsualBrew? pourOver) {
+///
+/// Without [place] the machine words are left out (the Beans tab shows
+/// [planPlaces] as badges instead).
+String planDetails(
+  BagPlan p,
+  UsualBrew? main,
+  UsualBrew? pourOver, {
+  bool place = true,
+}) {
   final brew = (main?.pourOver ?? false) ? main : pourOver;
   final water = p.brews > 0 && brew?.ratio != null
       ? '${_g(p.brewDose * brew!.ratio!)} g water · 1:${_g(brew.ratio!)}'
       : null;
-  final place = main == null ? null : brewPlaceLabel(main);
+  final where = !place || main == null ? null : brewPlaceLabel(main);
   final parts = <String>[
     if (p.shots > 0 && p.brews > 0) ...[
-      '${place ?? 'Espresso'} + pour over',
+      if (place) '${where ?? 'Espresso'} + pour over',
       ?brew?.profile,
     ] else ...[
-      ?place,
+      ?where,
       ?main?.profile,
     ],
     ?water,
     if (p.leftOver >= 0.5) '${_g(p.leftOver)} g stay',
   ];
   return parts.join(' · ');
+}
+
+/// Where a plan is brewed, as Shots.machine keys ('meticulous',
+/// 'gaggimate', 'espresso', 'pourover'): the usual place, plus 'pourover'
+/// when espresso ends in a pour over.
+List<String> planPlaces(BagPlan p, UsualBrew? main) {
+  if (main == null) return const [];
+  final usual = main.pourOver
+      ? 'pourover'
+      : switch (main.machine) {
+          'meticulous' || 'gaggimate' => main.machine!,
+          _ => 'espresso',
+        };
+  return [
+    if (p.shots > 0 || main.pourOver) usual,
+    if (p.brews > 0 && !main.pourOver) 'pourover',
+  ];
 }
 
 /// The notification text: one line per plan, "A: 4 × 18.5 g · Meticulous ·

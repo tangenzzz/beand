@@ -255,6 +255,7 @@ class BeanRow extends StatelessWidget {
     this.moreColor,
     this.details,
     this.ringFooter,
+    this.onRingFooterTap,
   });
 
   /// Under the origin line, e.g. the plans to finish the bag.
@@ -262,6 +263,10 @@ class BeanRow extends StatelessWidget {
 
   /// Under the freshness ring, e.g. the arrow folding the plans.
   final Widget? ringFooter;
+
+  /// With [ringFooter]: a tap on the ring or the footer (the arrow alone is
+  /// too small to hit).
+  final VoidCallback? onRingFooterTap;
 
   /// Further bags of this coffee: „+1“ next to the ring, in [moreColor], the
   /// state of the next one.
@@ -422,6 +427,10 @@ class BeanRow extends StatelessWidget {
                         ),
                 ),
               ),
+            ] else if (ringFooter != null) ...[
+              // No roast date, no ring: the footer (the fold arrow) alone.
+              const SizedBox(width: 10),
+              _withFooter(const SizedBox(width: 40, height: 40)),
             ],
           ],
         ),
@@ -430,12 +439,22 @@ class BeanRow extends StatelessWidget {
   }
 
   // The ring with [ringFooter] right under it.
-  Widget _withFooter(Widget ring) => ringFooter == null
-      ? ring
-      : Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [ring, const SizedBox(height: 3), ringFooter!],
-        );
+  Widget _withFooter(Widget ring) {
+    final footer = ringFooter;
+    if (footer == null) return ring;
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [ring, const SizedBox(height: 3), footer],
+    );
+    final tap = onRingFooterTap;
+    return tap == null
+        ? column
+        : GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: tap,
+            child: column,
+          );
+  }
 }
 
 /// Compact row for a used-up bag in the bean list: a smaller, faded photo,

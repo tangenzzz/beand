@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../services/bag_plan_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/machine_badge.dart';
+import '../history/history_logic.dart';
 
 /// Plans to finish a nearly empty bag, in the Beans tab right under the
 /// bean's origin line: plan A (as the bean is usually brewed) and plan B
@@ -52,8 +54,29 @@ class BagPlanPills extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      planDetails(plan, main, pourOver),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          // The machine as its History badge, not a word.
+                          for (final key in planPlaces(plan, main)) ...[
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: _badge(key),
+                              ),
+                            ),
+                          ],
+                          TextSpan(
+                            text: planDetails(
+                              plan,
+                              main,
+                              pourOver,
+                              place: false,
+                            ),
+                          ),
+                        ],
+                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -70,6 +93,16 @@ class BagPlanPills extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _badge(String machine) {
+  final m = ShotMachine.fromKey(machine);
+  return MachineBadge(
+    key: ValueKey('bag-plan-badge-$machine'),
+    glyph: m.glyph,
+    color: m.color,
+    size: 14,
+  );
 }
 
 /// Under the freshness ring: folds the plans ([BagPlanPills]) open and
@@ -101,11 +134,13 @@ class BagPlanToggle extends StatelessWidget {
         child: SizedBox(
           width: 40,
           height: 13,
+          // As large as the other fold arrows (20); the chevron itself is
+          // only a few px high, so it fits the 13 px slot.
           child: OverflowBox(
-            maxHeight: 18,
+            maxHeight: 20,
             child: Icon(
               open ? Icons.expand_less : Icons.expand_more,
-              size: 18,
+              size: 20,
               color: chosen
                   ? context.colors.accent
                   : context.colors.textSecondary,

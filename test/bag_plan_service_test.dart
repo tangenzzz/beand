@@ -110,6 +110,11 @@ void main() {
     await settle();
     expect(told.single.$1, 'Gatomboya');
     expect(service.collapsed(id), isFalse, reason: 'new in reach: unfolded');
+    // Folded once seen, it stays folded.
+    service.toggleCollapsed(id);
+    await shot(id, 18); // 56 g
+    await settle();
+    expect(service.collapsed(id), isTrue);
     expect(told.single.$2, [
       'A: 4 × 18.5 g · Meticulous · Slow Bloom',
       'B: 3 × 18 g + 20 g · Meticulous + pour over · V60 · 320 g water · 1:16',
@@ -182,17 +187,24 @@ void main() {
       ),
     );
     expect(find.text('2 × 19 g + 20 g'), findsOneWidget);
+    // The machine as a badge, not a word.
+    expect(find.textContaining('V60 · 320 g water · 1:16'), findsOneWidget);
+    expect(find.textContaining('Slow Bloom · 1 g stay'), findsOneWidget);
+    expect(find.textContaining('Meticulous'), findsNothing);
     expect(
-      find.text('Meticulous + pour over · V60 · 320 g water · 1:16'),
+      find.byKey(const ValueKey('bag-plan-badge-meticulous')),
+      findsNWidgets(2),
+    );
+    expect(
+      find.byKey(const ValueKey('bag-plan-badge-pourover')),
       findsOneWidget,
     );
-    expect(find.text('Meticulous · Slow Bloom · 1 g stay'), findsOneWidget);
     expect(find.text('no hint'), findsOneWidget);
 
     await tester.tap(find.text('2 × 19 g + 20 g'));
     await tester.pump();
-    expect(find.text('×2'), findsOneWidget);
-    expect(find.text('×1'), findsOneWidget);
+    expect(find.text('× 2'), findsOneWidget);
+    expect(find.text('× 1'), findsOneWidget);
 
     await tester.tap(find.byKey(ValueKey('bag-plan-toggle-$id')));
     await tester.pump();
@@ -243,11 +255,39 @@ void main() {
       return tester.getSize(find.byType(BeanRow)).height;
     }
 
+    // Ring and arrow together are the target that folds.
+    var taps = 0;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppSettings>.value(
+        value: AppSettings(),
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: Scaffold(
+            body: BeanRow(
+              bean: bean,
+              onTap: () {},
+              ringFooter: const SizedBox(
+                key: ValueKey('footer'),
+                width: 40,
+                height: 13,
+              ),
+              onRingFooterTap: () => taps++,
+            ),
+          ),
+        ),
+      ),
+    );
+    final footer = tester.getCenter(find.byKey(const ValueKey('footer')));
+    await tester.tapAt(footer);
+    // Above the arrow: on the ring (or the days in its place).
+    await tester.tapAt(footer - const Offset(0, 14));
+    expect(taps, 2);
+
     final plain = await height();
-    expect(await height(footer: const SizedBox(width: 40, height: 16)), plain);
+    expect(await height(footer: const SizedBox(width: 40, height: 13)), plain);
     expect(
       await height(
-        footer: const SizedBox(width: 40, height: 16),
+        footer: const SizedBox(width: 40, height: 13),
         details: const SizedBox(height: 60),
       ),
       greaterThan(plain),
