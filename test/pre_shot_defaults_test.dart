@@ -790,6 +790,14 @@ void main() {
     expect(find.text('19 g'), findsOneWidget);
     expect(find.text('× 3'), findsOneWidget);
 
+    // Taken back: the dose from before the plan.
+    plans.choose(beanId, plans.plansFor(beanId).first);
+    await tester.pump();
+    await tester.pump();
+    expect(setup.doseGrams, 18);
+    expect(find.text('18 g'), findsOneWidget);
+    expect(find.text('× 3'), findsNothing);
+
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);
     await tester.runAsync(() async {

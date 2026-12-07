@@ -47,6 +47,9 @@ class _PreBrewCardState extends State<PreBrewCard> {
   _OpenList? _open;
   // The plan dose last set (bean and grams), as in the Pre-Shot card.
   String? _planKey;
+  int? _planBean;
+  double? _planDose;
+  double? _beforePlan;
   List<Bean> _beanList = const [];
   Map<int, double> _beanUsage = const {};
   late final StreamSubscription<List<Bean>> _beansSub;
@@ -174,12 +177,29 @@ class _PreBrewCardState extends State<PreBrewCard> {
     // A chosen plan to finish the bag sets the dose (Beans tab).
     final next = planNext(context, setup.beanId, pourOver: true);
     final planKey = next == null ? null : '${setup.beanId}:${next.dose}';
+    // Taken back: the dose from before the plan (or the recipe's).
     if (planKey != _planKey) {
+      final wasPlan = _planKey != null;
+      final samePlanBean = _planBean == setup.beanId;
       _planKey = planKey;
       if (next != null) {
+        if (!wasPlan || !samePlanBean) {
+          _beforePlan = setup.doseGrams;
+          _planBean = setup.beanId;
+        }
+        _planDose = next.dose;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) setup.setDose(next.dose);
         });
+      } else {
+        final dose = _planDose;
+        final before = _beforePlan ?? brew.recipe?.doseG;
+        _planBean = _planDose = _beforePlan = null;
+        if (wasPlan && samePlanBean && setup.doseGrams == dose) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && before != null) setup.setDose(before);
+          });
+        }
       }
     }
     // Only the checked profiles (Settings → Home → Pour Over → Profiles);

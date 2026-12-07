@@ -89,6 +89,11 @@ class _PreShotCardState extends State<PreShotCard>
   // The plan dose last set (bean and grams): a new plan or a new dose after
   // a shot sets the dose again, a dose changed by hand stays till then.
   String? _planKey;
+  // The plan's bean, the dose it set and the dose from before it (back when
+  // the plan is taken back).
+  int? _planBean;
+  double? _planDose;
+  double? _beforePlan;
 
   // "Heating..." lets the dots breathe — a rise and fall instead of an
   // abrupt 0..3 cycle.
@@ -120,16 +125,46 @@ class _PreShotCardState extends State<PreShotCard>
     });
   }
 
-  // A chosen plan to finish the bag sets the dose (Beans tab).
+  // A chosen plan to finish the bag sets the dose (Beans tab); taken back,
+  // the dose from before the plan returns (or, not known, the last shot's
+  // with this profile and bean).
   void _followPlan() {
-    final next = planNext(context, _selectedBeanId, pourOver: false);
-    final key = next == null ? null : '$_selectedBeanId:${next.dose}';
+    final beanId = _selectedBeanId;
+    final next = planNext(context, beanId, pourOver: false);
+    final key = next == null ? null : '$beanId:${next.dose}';
     if (key == _planKey) return;
+    final wasPlan = _planKey != null;
+    final samePlanBean = _planBean == beanId;
     _planKey = key;
-    if (next == null) return;
+    if (next == null) {
+      final dose = _planDose;
+      final before = _beforePlan;
+      _planBean = _planDose = _beforePlan = null;
+      // Only for the same bean (another bean brings its own values) and if
+      // the plan's dose was not changed by hand since.
+      if (!wasPlan || !samePlanBean || _doseGrams != dose) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final profileName = _selectedProfileName;
+        if (before != null) {
+          setState(() => _doseGrams = before);
+          context.read<ShotSetup>().setDose(before);
+        } else if (profileName != null) {
+          unawaited(
+            _applyLastShotSetup(profileName: profileName, beanId: beanId),
+          );
+        }
+      });
+      return;
+    }
+    if (!wasPlan || !samePlanBean) {
+      _beforePlan = _doseGrams;
+      _planBean = beanId;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final dose = next.dose.clamp(_doseMin, _doseMax);
+      _planDose = dose;
       setState(() => _doseGrams = dose);
       context.read<ShotSetup>().setDose(dose);
     });

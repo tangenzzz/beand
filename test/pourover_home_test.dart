@@ -14,12 +14,14 @@ import 'package:beand/screens/profile/pourover_profile_detail_screen.dart';
 import 'package:beand/services/ai/ai_key_store.dart';
 import 'package:beand/services/ai/ai_settings.dart';
 import 'package:beand/services/app_settings.dart';
+import 'package:beand/services/bag_plan_service.dart';
 import 'package:beand/services/brew_recipe_store.dart';
 import 'package:beand/services/brew_recipes_source.dart';
 import 'package:beand/services/live_shot_service.dart';
 import 'package:beand/services/pourover_brew_service.dart';
 import 'package:beand/services/shot_setup.dart';
 import 'package:beand/theme/app_theme.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:beand/services/gear_store.dart';
 import 'package:flutter/material.dart';
@@ -348,4 +350,57 @@ void main() {
       });
     },
   );
+
+  testWidgets('Pre Brew: a chosen plan sets the dose, taken back the old '
+      'one returns', (tester) async {
+    late int beanId;
+    late BagPlanService plans;
+    final settings = AppSettings();
+    await tester.runAsync(() async {
+      beanId = (await db.insertBean(
+        BeansCompanion.insert(name: 'Gatomboya', weightGrams: const Value(130)),
+      )).id;
+      for (var i = 0; i < 4; i++) {
+        await db
+            .into(db.shots)
+            .insert(
+              ShotsCompanion.insert(
+                timestamp: DateTime(2026, 12, 1, i),
+                beanId: Value(beanId),
+                doseGrams: const Value(15),
+                profileName: const Value('Two Pours'),
+                machine: const Value('pourover'),
+                finalWeight: const Value(250),
+              ),
+            );
+      }
+      plans = BagPlanService(database: db, settings: settings)..start();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.runAsync(() async {
+      brew.setup.setBean(beanId);
+      expect(brew.setup.doseGrams, 15);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<BagPlanService>.value(
+          value: plans,
+          child: wrap(),
+        ),
+      );
+      await tester.pump();
+      // 70 g left: 4 × 17.5 g.
+      plans.choose(beanId, plans.plansFor(beanId).first);
+      await tester.pump();
+      await tester.pump();
+      expect(brew.setup.doseGrams, 17.5);
+      expect(find.text('× 4'), findsOneWidget);
+      plans.choose(beanId, plans.plansFor(beanId).first);
+      await tester.pump();
+      await tester.pump();
+      expect(brew.setup.doseGrams, 15);
+      expect(find.text('× 4'), findsNothing);
+      await disposeTree(tester);
+      plans.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    });
+  });
 }
