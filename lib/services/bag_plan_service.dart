@@ -271,3 +271,38 @@ String planDoseHint(double dose, int count) => '${_g(dose)} g ×$count';
 
 /// Grams as the plans show them (one decimal at most).
 String planGrams(double g) => _g(g);
+
+/// What a plan is: "Meticulous · Slow Bloom", "Pour over · V60 · 251 g
+/// water · 1:16", "Meticulous + pour over · V60 · 320 g water · 1:16",
+/// "… · 6 g stay".
+String planDetails(BagPlan p, UsualBrew? main, UsualBrew? pourOver) {
+  final brew = (main?.pourOver ?? false) ? main : pourOver;
+  final water = p.brews > 0 && brew?.ratio != null
+      ? '${_g(p.brewDose * brew!.ratio!)} g water · 1:${_g(brew.ratio!)}'
+      : null;
+  final place = main == null ? null : brewPlaceLabel(main);
+  final parts = <String>[
+    if (p.shots > 0 && p.brews > 0) ...[
+      '${place ?? 'Espresso'} + pour over',
+      ?brew?.profile,
+    ] else ...[
+      ?place,
+      ?main?.profile,
+    ],
+    ?water,
+    if (p.leftOver >= 0.5) '${_g(p.leftOver)} g stay',
+  ];
+  return parts.join(' · ');
+}
+
+/// The notification text: one line per plan, "A: 4 × 18.5 g · Meticulous ·
+/// Slow Bloom".
+String planNotificationText(
+  List<BagPlan> plans,
+  UsualBrew? main,
+  UsualBrew? pourOver,
+) => [
+  for (final p in plans)
+    '${p.variant.name.toUpperCase()}: ${planLabel(p)} · '
+        '${planDetails(p, main, pourOver)}',
+].join('\n');

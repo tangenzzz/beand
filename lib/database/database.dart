@@ -838,6 +838,7 @@ class AppDatabase extends _$AppDatabase {
               time: r.read<DateTime>('timestamp'),
               beanId: r.readNullable<int>('bean_id'),
               pourOver: r.read<String>('machine') == 'pourover',
+              machine: r.read<String>('machine'),
               profile: r.readNullable<String>('profile_name'),
               dose: r.readNullable<double>('dose_grams'),
               water: r.readNullable<double>('final_weight'),

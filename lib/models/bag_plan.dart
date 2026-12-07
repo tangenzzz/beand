@@ -15,6 +15,7 @@ class BrewRecord {
   const BrewRecord({
     required this.time,
     required this.pourOver,
+    this.machine,
     this.beanId,
     this.profile,
     this.dose,
@@ -24,6 +25,9 @@ class BrewRecord {
   final DateTime time;
   final int? beanId;
   final bool pourOver;
+
+  /// Shots.machine: 'meticulous', 'gaggimate', 'espresso', 'pourover'.
+  final String? machine;
 
   /// The profile or recipe name.
   final String? profile;
@@ -39,11 +43,15 @@ class UsualBrew {
   const UsualBrew({
     required this.pourOver,
     required this.dose,
+    this.machine,
     this.profile,
     this.ratio,
   });
 
   final bool pourOver;
+
+  /// Where it is brewed (Shots.machine), for the label.
+  final String? machine;
   final double dose;
   final String? profile;
 
@@ -100,18 +108,19 @@ UsualBrew? usualBrew(Iterable<BrewRecord> records) {
       if ((r.dose ?? 0) > 0) r,
   ]..sort((a, b) => a.time.compareTo(b.time));
   if (withDose.isEmpty) return null;
-  final counts = <(bool, String?), int>{};
+  final counts = <(bool, String?, String?), int>{};
   for (final r in withDose) {
-    final key = (r.pourOver, r.profile);
+    final key = (r.pourOver, r.machine, r.profile);
     counts[key] = (counts[key] ?? 0) + 1;
   }
   // Most used; on a tie the one used last.
   final last = withDose.last;
-  var best = (last.pourOver, last.profile);
+  var best = (last.pourOver, last.machine, last.profile);
   for (final e in counts.entries) {
     if (e.value > counts[best]!) best = e.key;
   }
-  final group = withDose.where((r) => (r.pourOver, r.profile) == best).toList();
+  final group = withDose
+      .where((r) => (r.pourOver, r.machine, r.profile) == best).toList();
   final recent = group.sublist(math.max(0, group.length - _lastUses));
   final ratios = [
     for (final r in recent)
@@ -119,7 +128,8 @@ UsualBrew? usualBrew(Iterable<BrewRecord> records) {
   ];
   return UsualBrew(
     pourOver: best.$1,
-    profile: best.$2,
+    machine: best.$2,
+    profile: best.$3,
     dose: _median([for (final r in recent) r.dose!]),
     ratio: ratios.isEmpty ? null : _median(ratios),
   );
@@ -262,3 +272,11 @@ BagPlan? replan(
     brewDose: d,
   );
 }
+
+/// "Meticulous", "GaggiMate", "Espresso" or "Pour over".
+String brewPlaceLabel(UsualBrew u) => switch (u.machine) {
+  _ when u.pourOver => 'Pour over',
+  'meticulous' => 'Meticulous',
+  'gaggimate' => 'GaggiMate',
+  _ => 'Espresso',
+};

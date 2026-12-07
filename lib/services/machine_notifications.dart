@@ -459,8 +459,8 @@ class MachineNotifications {
   }
 
   /// [beanName]'s bag is nearly empty and can be finished as [plans]
-  /// (BagPlanService), e.g. "3 × 19 g or 2 × 19 g + 20 g".
-  Future<void> bagPlanReady(String beanName, List<String> plans) async {
+  /// (BagPlanService): one line per plan.
+  Future<void> bagPlanReady(String beanName, String plans) async {
     const alert = MachineAlert.bagPlan;
     if (!settings.wants(alert)) {
       ConnectionLog.write('notify', '${alert.name} skipped (switched off)');
@@ -476,7 +476,7 @@ class MachineNotifications {
     }
     ConnectionLog.write('notify', '${alert.name} sent');
     final name = beanName.trim().isEmpty ? 'your coffee' : beanName.trim();
-    await sink.alert(alert, 'Finish $name', plans.join(' or '));
+    await sink.alert(alert, 'Finish $name', plans);
   }
 
   /// A paper filter is down to [left] (FilterStockWatcher).
@@ -976,6 +976,10 @@ class LocalNotificationSink implements NotificationSink {
             channelDescription: _alertChannel.description,
             importance: Importance.high,
             priority: Priority.high,
+            // Several lines (the plans to finish a bag) show in full.
+            styleInformation: body.contains('\n')
+                ? BigTextStyleInformation(body)
+                : null,
             actions: _actions(action),
           ),
           iOS: _darwin(action),

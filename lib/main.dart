@@ -231,13 +231,19 @@ Future<void> main() async {
   ).start();
   // Nearly empty bags: plans to finish them (Beans tab, Pre cards) and
   // the "Finish the bag" notification.
-  final bagPlans = BagPlanService(
+  late final BagPlanService bagPlans;
+  bagPlans = BagPlanService(
     database: database,
     settings: appSettings,
     prefs: prefs,
-    onReady: (bean, plans) => machineNotifications.bagPlanReady(bean.name, [
-      for (final p in plans) planLabel(p),
-    ]),
+    onReady: (bean, plans) => machineNotifications.bagPlanReady(
+      bean.name,
+      planNotificationText(
+        plans,
+        bagPlans.usualOf(bean.id),
+        bagPlans.usualPourOver,
+      ),
+    ),
   )..start();
 
   // GaggiMate: only connect if the pill is shown at all — otherwise

@@ -253,7 +253,15 @@ class BeanRow extends StatelessWidget {
     this.onFreshLongPress,
     this.moreBags = 0,
     this.moreColor,
+    this.details,
+    this.photoFooter,
   });
+
+  /// Under the origin line, e.g. the plans to finish the bag.
+  final Widget? details;
+
+  /// Under the photo, e.g. the arrow folding [details].
+  final Widget? photoFooter;
 
   /// Further bags of this coffee: „+1“ next to the ring, in [moreColor], the
   /// state of the next one.
@@ -293,24 +301,33 @@ class BeanRow extends StatelessWidget {
           vertical: 10,
         ),
         child: Row(
+          crossAxisAlignment: details == null && photoFooter == null
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
           children: [
-            _LongPress(
-              onLongPress: onPhotoLongPress,
-              child: Opacity(
-                // Make the empty mark visible, even without a remaining amount.
-                opacity: emptied ? 0.4 : 1,
-                child: showStock
-                    ? BeanStockAvatar(
-                        photoPath: bean.photoPath,
-                        remaining: remaining,
-                        total: bean.weightGrams,
-                      )
-                    : BeanThumbnail(
-                        path: bean.photoPath,
-                        size: 52,
-                        circle: true,
-                      ),
-              ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _LongPress(
+                  onLongPress: onPhotoLongPress,
+                  child: Opacity(
+                    // Make the empty mark visible, even without a remaining amount.
+                    opacity: emptied ? 0.4 : 1,
+                    child: showStock
+                        ? BeanStockAvatar(
+                            photoPath: bean.photoPath,
+                            remaining: remaining,
+                            total: bean.weightGrams,
+                          )
+                        : BeanThumbnail(
+                            path: bean.photoPath,
+                            size: 52,
+                            circle: true,
+                          ),
+                  ),
+                ),
+                ?photoFooter,
+              ],
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -339,6 +356,7 @@ class BeanRow extends StatelessWidget {
                       ),
                     ),
                   ],
+                  ?details,
                 ],
               ),
             ),

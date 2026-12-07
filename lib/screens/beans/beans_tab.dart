@@ -14,6 +14,7 @@ import '../../services/app_settings.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/header_icon_button.dart';
 import '../../widgets/underline_select.dart';
+import '../../services/bag_plan_service.dart';
 import 'bag_plan_section.dart';
 import 'bean_filter.dart';
 import 'bean_filter_sheet.dart';
@@ -415,6 +416,8 @@ class _BeanListTile extends StatelessWidget {
     final byBag = {for (final r in rows) r.bag.id: r};
     final stock = context.watch<AppSettings>().showBeanStock;
     bool usedUp(Bean b) => beanUsedUp(b, usage, stock: stock);
+    final plans = BagPlanService.maybeOf(context);
+    bool hasPlans(Bean b) => plans?.plansFor(b.id).isNotEmpty ?? false;
     final groups = groupBeansByRoaster(rows.map((r) => r.bag));
     return Container(
       padding: const EdgeInsets.only(bottom: 6),
@@ -488,11 +491,12 @@ class _BeanListTile extends StatelessWidget {
                 onPhotoLongPress: () => onToggleEmpty(bean),
                 onFrozenLongPress: () => onThaw(bean),
                 onFreshLongPress: () => onFreeze(bean),
-              ),
-              // Nearly empty: plans to finish it, folding open and shut.
-              BagPlanSection(
-                key: ValueKey('bag-plan-${bean.id}'),
-                beanId: bean.id,
+                // Nearly empty: plans to finish it under the origin, the
+                // arrow folding them under the photo.
+                details: hasPlans(bean) ? BagPlanPills(beanId: bean.id) : null,
+                photoFooter: hasPlans(bean)
+                    ? BagPlanToggle(beanId: bean.id)
+                    : null,
               ),
             ],
             for (final bean in groups[g].beans.where(usedUp))

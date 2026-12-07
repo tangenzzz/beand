@@ -201,6 +201,8 @@ object LiveStatus {
             .setContentTitle(title)
             .setContentText(body)
             .setAutoCancel(true)
+            // Several lines (the plans to finish a bag) show in full.
+            .apply { if ('\n' in body) setStyle(Notification.BigTextStyle().bigText(body)) }
             .setCategory(Notification.CATEGORY_STATUS)
             .setContentIntent(openApp(context))
         button(context, id, actionId, actionLabel)?.let { builder.addAction(it) }
