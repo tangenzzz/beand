@@ -225,8 +225,8 @@ Future<void> main() async {
   FilterStockWatcher(
     database: database,
     gear: gear,
-    onLow: (g, left, {required pourOver}) =>
-        machineNotifications.filtersLow(g.label, left, pourOver: pourOver),
+    lowAt: () => notificationSettings.filtersLowAt,
+    onLow: (g, left) => machineNotifications.filtersLow(g.label, left),
   ).start();
 
   // GaggiMate: only connect if the pill is shown at all — otherwise

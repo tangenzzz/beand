@@ -18,7 +18,7 @@ int? stockLeftOf(Gear gear, Iterable<GearShot> shots) =>
 
 /// Counts paper filters down: every shot or brew whose brew chain holds a
 /// filter with a stock (My Coffee Desk) takes one, and when one is down to
-/// [lowAt] it says so once through [onLow] (the "Filters low" notification).
+/// the set number it says so once through [onLow] (the "Filters low" notification).
 ///
 /// The count is worked out from the shots since the stock was entered
 /// ([Gear.stockSince]), never written back — so two devices that sync the
@@ -32,17 +32,20 @@ class FilterStockWatcher {
     required this.database,
     required this.gear,
     this.onLow,
+    int Function()? lowAt,
     DateTime Function()? now,
-  }) : _now = now ?? (() => clock.now());
+  }) : _lowAt = lowAt ?? (() => defaultLowAt),
+       _now = now ?? (() => clock.now());
 
   final AppDatabase database;
   final GearStore gear;
-  final Future<void> Function(Gear gear, int left, {required bool pourOver})?
-  onLow;
+  final Future<void> Function(Gear gear, int left)? onLow;
   final DateTime Function() _now;
 
-  /// Down to this many: the notification (user 2026-12-07).
-  static const lowAt = 10;
+  /// Down to this many: the notification (Settings → Notifications, next
+  /// to „Filters low“; 10 by default).
+  final int Function() _lowAt;
+  static const defaultLowAt = 10;
 
   /// A shot older than this is not "just made" (a sync, an import).
   static const recent = Duration(hours: 6);
@@ -100,6 +103,7 @@ class FilterStockWatcher {
     final before = _left;
     _left = _leftNow(shots);
     if (first) return;
+    final lowAt = _lowAt();
     for (final g in _stocked) {
       final was = before[g.id];
       final left = _left[g.id]!;
@@ -110,7 +114,7 @@ class FilterStockWatcher {
       );
       if (_now().difference(last.time) > recent) continue;
       ConnectionLog.write('gear', 'filters low ($left left)');
-      await onLow?.call(g, left, pourOver: last.pourOver);
+      await onLow?.call(g, left);
     }
   }
 }

@@ -11,7 +11,7 @@ enum MachineAlert {
   // Not the machine's: a shot or brew left the bag (nearly) empty
   // (BagEmptyWatcher). Kept last, the notification ids follow the index.
   bagEmpty('Bag empty'),
-  // Paper filters down to [FilterStockWatcher.lowAt] (My Coffee Desk →
+  // Paper filters down to [filtersLowAt] (My Coffee Desk →
   // Filters → Stock). Last again: the ids follow the index.
   filtersLow('Filters low');
 
@@ -28,11 +28,16 @@ class NotificationSettings extends ChangeNotifier {
     this.enabled = true,
     Set<MachineAlert>? alerts,
     this.onlyWhenClosed = false,
+    this.filtersLowAt = defaultFiltersLowAt,
     this.prefs,
   }) : alerts = alerts ?? {};
 
   static const _enabledKey = 'notify.enabled';
   static const _onlyClosedKey = 'notify.onlyWhenClosed';
+  static const _filtersLowAtKey = 'notify.filtersLowAt';
+
+  /// „Filters low“ comes when this many are left (user 2026-12-07).
+  static const defaultFiltersLowAt = 10;
   static String _alertKey(MachineAlert a) => 'notify.${a.name}';
 
   static Future<NotificationSettings> load() async {
@@ -44,6 +49,7 @@ class NotificationSettings extends ChangeNotifier {
           if (prefs.getBool(_alertKey(a)) ?? false) a,
       },
       onlyWhenClosed: prefs.getBool(_onlyClosedKey) ?? false,
+      filtersLowAt: prefs.getInt(_filtersLowAtKey) ?? defaultFiltersLowAt,
       prefs: prefs,
     );
   }
@@ -58,6 +64,10 @@ class NotificationSettings extends ChangeNotifier {
   /// Alerts only while the app is in the background (the status
   /// notification shows either way).
   bool onlyWhenClosed;
+
+  /// Paper filters left at which „Filters low“ comes (Settings →
+  /// Notifications, next to its switch).
+  int filtersLowAt;
 
   bool wants(MachineAlert a) => enabled && alerts.contains(a);
 
@@ -79,6 +89,13 @@ class NotificationSettings extends ChangeNotifier {
     if (value == onlyWhenClosed) return;
     onlyWhenClosed = value;
     prefs?.setBool(_onlyClosedKey, value);
+    notifyListeners();
+  }
+
+  void setFiltersLowAt(int value) {
+    if (value < 0 || value == filtersLowAt) return;
+    filtersLowAt = value;
+    prefs?.setInt(_filtersLowAtKey, value);
     notifyListeners();
   }
 }

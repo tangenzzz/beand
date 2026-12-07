@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/notification_settings.dart';
@@ -51,6 +52,15 @@ class NotificationSettingsScreen extends StatelessWidget {
                   for (final alert in MachineAlert.values)
                     SettingsSwitchRow(
                       title: alert.label,
+                      // How many filters left: right next to its switch.
+                      trailing: alert == MachineAlert.filtersLow
+                          ? _CountField(
+                              key: const ValueKey('filters-low-at'),
+                              value: settings.filtersLowAt,
+                              enabled: on,
+                              onChanged: settings.setFiltersLowAt,
+                            )
+                          : null,
                       value: settings.alerts.contains(alert),
                       onChanged: on ? (v) => settings.setAlert(alert, v) : null,
                     ),
@@ -66,6 +76,63 @@ class NotificationSettingsScreen extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+// A small number field (two digits), saved as you type.
+class _CountField extends StatefulWidget {
+  const _CountField({
+    super.key,
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final int value;
+  final bool enabled;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<_CountField> createState() => _CountFieldState();
+}
+
+class _CountFieldState extends State<_CountField> {
+  late final _text = TextEditingController(text: '${widget.value}');
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return SizedBox(
+      width: 44,
+      child: TextField(
+        controller: _text,
+        enabled: widget.enabled,
+        textAlign: TextAlign.center,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(2),
+        ],
+        style: TextStyle(
+          color: widget.enabled ? colors.textPrimary : colors.textTertiary,
+          fontSize: 15,
+        ),
+        decoration: const InputDecoration(
+          isDense: true,
+          contentPadding: EdgeInsets.symmetric(vertical: 6),
+        ),
+        onChanged: (t) {
+          final n = int.tryParse(t);
+          if (n != null) widget.onChanged(n);
+        },
       ),
     );
   }

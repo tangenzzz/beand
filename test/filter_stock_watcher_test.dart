@@ -11,9 +11,10 @@ void main() {
   late AppDatabase db;
   late GearStore store;
   FilterStockWatcher? watcher;
-  late List<(String, int, bool)> told;
+  late List<(String, int)> told;
   final now = DateTime(2026, 12, 7, 9);
   final since = DateTime(2026, 12, 1);
+  var lowAt = 10;
 
   Gear filter({int stock = 12, DateTime? stockSince}) => Gear(
     id: 'f1',
@@ -51,14 +52,15 @@ void main() {
       database: db,
       gear: store,
       now: () => now,
-      onLow: (g, left, {required pourOver}) async =>
-          told.add((g.label, left, pourOver)),
+      lowAt: () => lowAt,
+      onLow: (g, left) async => told.add((g.label, left)),
     )..start();
   }
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     told = [];
+    lowAt = 10;
   });
 
   tearDown(() async {
@@ -87,18 +89,22 @@ void main() {
     expect(told, isEmpty);
     await shot(); // 10
     await settle();
-    expect(told, [('Sibarist Fast', 10, false)]);
+    expect(told, [('Sibarist Fast', 10)]);
     await shot(); // 9: already told
     await settle();
     expect(told, hasLength(1));
   });
 
-  test('a pour-over brew counts in brews', () async {
-    startWith(filter(stock: 11));
+  test('comes at the number set in Settings', () async {
+    lowAt = 3;
+    startWith(filter(stock: 5));
     await settle();
-    await shot(machine: 'pourover');
+    await shot(); // 4
     await settle();
-    expect(told, [('Sibarist Fast', 10, true)]);
+    expect(told, isEmpty);
+    await shot(machine: 'pourover'); // 3
+    await settle();
+    expect(told, [('Sibarist Fast', 3)]);
   });
 
   test('already low at start, old synced shots: nothing', () async {
@@ -131,17 +137,7 @@ void main() {
   });
 
   test('notification text', () {
-    expect(
-      MachineNotifications.filtersLowText(10, pourOver: false),
-      'Only 10 left · enough for 10 shots',
-    );
-    expect(
-      MachineNotifications.filtersLowText(1, pourOver: true),
-      'Only 1 left · enough for 1 brew',
-    );
-    expect(
-      MachineNotifications.filtersLowText(0, pourOver: true),
-      'None left · time to restock',
-    );
+    expect(MachineNotifications.filtersLowText(10), 'Only 10 left');
+    expect(MachineNotifications.filtersLowText(0), 'Only 0 left');
   });
 }

@@ -266,6 +266,7 @@ class SettingsSwitchRow extends StatelessWidget {
     this.titleWidget,
     this.info,
     this.infoExtra,
+    this.trailing,
     required this.value,
     required this.onChanged,
   });
@@ -280,6 +281,9 @@ class SettingsSwitchRow extends StatelessWidget {
   final Widget? titleWidget;
   final String? info;
   final Widget? infoExtra;
+
+  /// Next to the switch, e.g. a small number field.
+  final Widget? trailing;
   final bool value;
 
   /// Null grays the row out.
@@ -312,6 +316,7 @@ class SettingsSwitchRow extends StatelessWidget {
                     color: enabled ? null : context.colors.textTertiary,
                   ),
           ),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
           const SizedBox(width: 12),
           Switch(value: value, onChanged: onChanged),
         ],
