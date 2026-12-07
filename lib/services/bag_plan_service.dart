@@ -160,9 +160,12 @@ class BagPlanService extends ChangeNotifier {
     _collapsed.contains(beanId)
         ? _collapsed.remove(beanId)
         : _collapsed.add(beanId);
-    prefs?.setStringList(_collapsedKey, [for (final id in _collapsed) '$id']);
+    _saveCollapsed();
     notifyListeners();
   }
+
+  void _saveCollapsed() =>
+      prefs?.setStringList(_collapsedKey, [for (final id in _collapsed) '$id']);
 
   void _changed() {
     notifyListeners();
@@ -185,7 +188,13 @@ class BagPlanService extends ChangeNotifier {
     }
     // The first reading is what was there before: nothing just happened.
     if (before == null) return;
-    for (final id in now.difference(before)) {
+    // A bag new in reach shows its plans unfolded, folded earlier or not.
+    final fresh = now.difference(before);
+    if (fresh.any(_collapsed.contains)) {
+      _collapsed.removeAll(fresh);
+      _saveCollapsed();
+    }
+    for (final id in fresh) {
       final last = records
           .where((r) => r.beanId == id)
           .fold<DateTime?>(
@@ -265,9 +274,6 @@ String planLabel(BagPlan p) {
   ];
   return parts.join(' + ');
 }
-
-/// Next to the dose in the Pre cards: "19 g ×2".
-String planDoseHint(double dose, int count) => '${_g(dose)} g ×$count';
 
 /// Grams as the plans show them (one decimal at most).
 String planGrams(double g) => _g(g);

@@ -88,24 +88,28 @@ class BagPlanToggle extends StatelessWidget {
     }
     final open = !service.collapsed(beanId);
     final chosen = service.chosenVariant(beanId) != null;
-    // Ring (40) and arrow (16) together are as high as the photo (56):
-    // folded, the row is as low as the others.
+    // Ring (40), gap (3) and arrow (13) are as high as the photo (56):
+    // folded, the row is as low as the others. No ink: a splash lit up a
+    // stripe at the screen edge.
     return Semantics(
       button: true,
       label: open ? 'Hide plans' : 'Show plans to finish the bag',
-      child: InkResponse(
+      child: GestureDetector(
         key: ValueKey('bag-plan-toggle-$beanId'),
-        radius: 20,
+        behavior: HitTestBehavior.opaque,
         onTap: () => service.toggleCollapsed(beanId),
         child: SizedBox(
           width: 40,
-          height: 16,
-          child: Icon(
-            open ? Icons.expand_less : Icons.expand_more,
-            size: 18,
-            color: chosen
-                ? context.colors.accent
-                : context.colors.textSecondary,
+          height: 13,
+          child: OverflowBox(
+            maxHeight: 18,
+            child: Icon(
+              open ? Icons.expand_less : Icons.expand_more,
+              size: 18,
+              color: chosen
+                  ? context.colors.accent
+                  : context.colors.textSecondary,
+            ),
           ),
         ),
       ),

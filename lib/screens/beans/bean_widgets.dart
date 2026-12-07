@@ -432,7 +432,10 @@ class BeanRow extends StatelessWidget {
   // The ring with [ringFooter] right under it.
   Widget _withFooter(Widget ring) => ringFooter == null
       ? ring
-      : Column(mainAxisSize: MainAxisSize.min, children: [ring, ringFooter!]);
+      : Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [ring, const SizedBox(height: 3), ringFooter!],
+        );
 }
 
 /// Compact row for a used-up bag in the bean list: a smaller, faded photo,

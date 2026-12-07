@@ -86,6 +86,9 @@ class _PreShotCardState extends State<PreShotCard>
   // won't get one later either.
   double? _doseGrams;
   double? _grindSize;
+  // The plan dose last set (bean and grams): a new plan or a new dose after
+  // a shot sets the dose again, a dose changed by hand stays till then.
+  String? _planKey;
 
   // "Heating..." lets the dots breathe — a rise and fall instead of an
   // abrupt 0..3 cycle.
@@ -114,6 +117,21 @@ class _PreShotCardState extends State<PreShotCard>
       if (!mounted) return;
       setState(() => _beanUsage = usage);
       _reportExtraHeight();
+    });
+  }
+
+  // A chosen plan to finish the bag sets the dose (Beans tab).
+  void _followPlan() {
+    final next = planNext(context, _selectedBeanId, pourOver: false);
+    final key = next == null ? null : '$_selectedBeanId:${next.dose}';
+    if (key == _planKey) return;
+    _planKey = key;
+    if (next == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final dose = next.dose.clamp(_doseMin, _doseMax);
+      setState(() => _doseGrams = dose);
+      context.read<ShotSetup>().setDose(dose);
     });
   }
 
@@ -248,6 +266,7 @@ class _PreShotCardState extends State<PreShotCard>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    _followPlan();
     // The remaining-amount switch changes which beans are available.
     final showStock = context.select<AppSettings, bool>((s) => s.showBeanStock);
     // The grind ruler follows the scale of the chain's grinder.

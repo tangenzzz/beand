@@ -120,7 +120,8 @@ UsualBrew? usualBrew(Iterable<BrewRecord> records) {
     if (e.value > counts[best]!) best = e.key;
   }
   final group = withDose
-      .where((r) => (r.pourOver, r.machine, r.profile) == best).toList();
+      .where((r) => (r.pourOver, r.machine, r.profile) == best)
+      .toList();
   final recent = group.sublist(math.max(0, group.length - _lastUses));
   final ratios = [
     for (final r in recent)
@@ -253,15 +254,19 @@ BagPlan? replan(
   if (left < 0.5 || shots + brews == 0) return null;
   final b = brew ?? shot;
   final split = splitRest(left, shots, brews, shot, b);
+  // Off the spreads (a plan with a rest, a dose changed by hand): share it
+  // out evenly, but never above the top of the spread — what is more stays
+  // in the bag.
   final (s, d) =
       split ??
-      // Off the spreads (a dose changed by hand): share it out evenly.
       (
-        shots == 0 ? 0.0 : (left - brews * b.dose) / shots,
+        shots == 0
+            ? 0.0
+            : math.min(shot.maxDose, (left - brews * b.dose) / shots),
         brews == 0
             ? 0.0
             : shots == 0
-            ? left / brews
+            ? math.min(b.maxDose, left / brews)
             : b.dose,
       );
   return BagPlan(
@@ -270,6 +275,7 @@ BagPlan? replan(
     shotDose: s,
     brews: brews,
     brewDose: d,
+    leftOver: math.max(0, left - shots * s - brews * d),
   );
 }
 

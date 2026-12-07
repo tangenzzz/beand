@@ -7,6 +7,7 @@ import 'package:beand/models/machine_profile.dart';
 import 'package:beand/models/machine_status.dart';
 import 'package:beand/screens/live/pre_shot_card.dart';
 import 'package:beand/services/app_settings.dart';
+import 'package:beand/services/bag_plan_service.dart';
 import 'package:beand/services/gear_store.dart';
 import 'package:beand/services/grinder_store.dart';
 import 'package:beand/services/live_shot_service.dart';
@@ -720,5 +721,80 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);
     await db.close();
+  });
+
+  testWidgets('Pre Shot: a chosen plan to finish the bag sets the dose, ×n '
+      'beside it', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    final settings = AppSettings();
+    late int beanId;
+    late BagPlanService plans;
+    await tester.runAsync(() async {
+      final bean = await db.insertBean(
+        BeansCompanion.insert(name: 'Gatomboya', weightGrams: const Value(130)),
+      );
+      beanId = bean.id;
+      for (var i = 0; i < 4; i++) {
+        await insertShot(
+          db,
+          at: DateTime(2026, 12, 1, i),
+          profile: 'Soup',
+          beanId: beanId,
+          dose: 18,
+        );
+      }
+      plans = BagPlanService(
+        database: db,
+        settings: settings,
+        now: () => DateTime(2026, 12, 7),
+      )..start();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    // 58 g left: plan A is 3 × 19 g (1 g stays).
+    plans.choose(beanId, plans.plansFor(beanId).first);
+    final service = FakeService();
+    final setup = ShotSetup.inMemory(beanId: beanId, doseGrams: 18);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<AppDatabase>.value(value: db),
+          ChangeNotifierProvider<AppSettings>.value(value: settings),
+          ChangeNotifierProvider<ShotSetup>.value(value: setup),
+          ChangeNotifierProvider<BagPlanService>.value(value: plans),
+          ChangeNotifierProvider<MeticulousSocketService>.value(value: service),
+          ChangeNotifierProvider<EspressoMachine>.value(value: service),
+          ChangeNotifierProvider<GaggiMateService>.value(
+            value: offlineGaggiMate(),
+          ),
+          ChangeNotifierProvider<LiveShotService>.value(
+            value: MeticulousLiveShotService(service)..start(),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: PreShotCard()),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(setup.doseGrams, 19);
+    expect(find.text('19 g'), findsOneWidget);
+    expect(find.text('×3'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+    await tester.runAsync(() async {
+      plans.dispose();
+      await db.close();
+    });
   });
 }

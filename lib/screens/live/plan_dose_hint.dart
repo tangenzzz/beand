@@ -3,45 +3,45 @@ import 'package:flutter/material.dart';
 import '../../services/bag_plan_service.dart';
 import '../../theme/app_theme.dart';
 
-/// Next to the dose in the Pre-Shot and Pre-Brew cards: the chosen plan to
-/// finish the bag (Beans tab), its dose and how many are left — "19 g ×2".
-/// Worked out anew after every shot or brew; nothing without a plan for
-/// this kind.
+/// The chosen plan to finish the bag (Beans tab) for [beanId]: the next
+/// dose (to 0.1 g, as the ruler) and how many are left of this kind; null
+/// without one. Worked out anew after every shot or brew.
+({double dose, int count})? planNext(
+  BuildContext context,
+  int? beanId, {
+  required bool pourOver,
+}) {
+  final id = beanId;
+  if (id == null) return null;
+  final plan = BagPlanService.maybeOf(context)?.activeFor(id);
+  if (plan == null) return null;
+  final count = pourOver ? plan.brews : plan.shots;
+  if (count == 0) return null;
+  final dose = pourOver ? plan.brewDose : plan.shotDose;
+  return (dose: (dose * 10).round() / 10, count: count);
+}
+
+/// Next to the dose in the Pre-Shot and Pre-Brew cards, which the plan has
+/// set: how many are left — "×3", highlighted, as large as the dose.
 class PlanDoseHint extends StatelessWidget {
-  const PlanDoseHint({super.key, required this.beanId, required this.pourOver});
+  const PlanDoseHint({super.key, required this.count});
 
-  final int? beanId;
-  final bool pourOver;
+  final int count;
 
-  /// The hint, or null when there is nothing to show (for valueSuffix).
+  /// The hint, or null without a plan (for valueSuffix).
   static Widget? of(
     BuildContext context,
     int? beanId, {
     required bool pourOver,
   }) {
-    final id = beanId;
-    if (id == null) return null;
-    final plan = BagPlanService.maybeOf(context)?.activeFor(id);
-    if (plan == null) return null;
-    if (pourOver ? plan.brews == 0 : plan.shots == 0) return null;
-    return PlanDoseHint(beanId: id, pourOver: pourOver);
+    final next = planNext(context, beanId, pourOver: pourOver);
+    return next == null ? null : PlanDoseHint(count: next.count);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final plan = BagPlanService.maybeOf(context)?.activeFor(beanId!);
-    if (plan == null) return const SizedBox.shrink();
-    final text = pourOver
-        ? planDoseHint(plan.brewDose, plan.brews)
-        : planDoseHint(plan.shotDose, plan.shots);
-    return Text(
-      text,
-      key: const ValueKey('plan-dose-hint'),
-      style: TextStyle(
-        color: context.colors.accent,
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Text(
+    '×$count',
+    key: const ValueKey('plan-dose-hint'),
+    style: TextStyle(color: context.colors.accent, fontSize: 15),
+  );
 }

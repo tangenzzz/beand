@@ -45,6 +45,8 @@ class PreBrewCard extends StatefulWidget {
 
 class _PreBrewCardState extends State<PreBrewCard> {
   _OpenList? _open;
+  // The plan dose last set (bean and grams), as in the Pre-Shot card.
+  String? _planKey;
   List<Bean> _beanList = const [];
   Map<int, double> _beanUsage = const {};
   late final StreamSubscription<List<Bean>> _beansSub;
@@ -169,6 +171,17 @@ class _PreBrewCardState extends State<PreBrewCard> {
   Widget build(BuildContext context) {
     final brew = context.watch<PourOverBrewService>();
     final setup = context.watch<ShotSetup>();
+    // A chosen plan to finish the bag sets the dose (Beans tab).
+    final next = planNext(context, setup.beanId, pourOver: true);
+    final planKey = next == null ? null : '${setup.beanId}:${next.dose}';
+    if (planKey != _planKey) {
+      _planKey = planKey;
+      if (next != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setup.setDose(next.dose);
+        });
+      }
+    }
     // Only the checked profiles (Settings → Home → Pour Over → Profiles);
     // the selected one stays visible even if it has since been unchecked.
     context.watch<BrewRecipeStore>();

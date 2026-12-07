@@ -102,12 +102,14 @@ void main() {
     }
     await open();
     expect(service.plansFor(id), isEmpty);
+    service.toggleCollapsed(id); // folded earlier
     await shot(id, 18); // 92 g: still more than five
     await settle();
     expect(told, isEmpty);
     await shot(id, 18); // 74 g
     await settle();
     expect(told.single.$1, 'Gatomboya');
+    expect(service.collapsed(id), isFalse, reason: 'new in reach: unfolded');
     expect(told.single.$2, [
       'A: 4 × 18.5 g · Meticulous · Slow Bloom',
       'B: 3 × 18 g + 20 g · Meticulous + pour over · V60 · 320 g water · 1:16',
@@ -189,8 +191,8 @@ void main() {
 
     await tester.tap(find.text('2 × 19 g + 20 g'));
     await tester.pump();
-    expect(find.text('19 g ×2'), findsOneWidget);
-    expect(find.text('20 g ×1'), findsOneWidget);
+    expect(find.text('×2'), findsOneWidget);
+    expect(find.text('×1'), findsOneWidget);
 
     await tester.tap(find.byKey(ValueKey('bag-plan-toggle-$id')));
     await tester.pump();
