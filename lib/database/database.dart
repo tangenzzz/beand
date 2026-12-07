@@ -823,6 +823,29 @@ class AppDatabase extends _$AppDatabase {
         },
       );
 
+  // Every shot and brew that names desk gear (schema 29+), oldest first —
+  // what paper filters count down from (FilterStockWatcher).
+  Stream<List<GearShot>> watchGearShots() =>
+      customSelect(
+        'SELECT gear_ids, timestamp, machine FROM shots '
+        'WHERE gear_ids IS NOT NULL AND deleted_at IS NULL '
+        'ORDER BY timestamp',
+        readsFrom: {shots},
+      ).watch().map(
+        (rows) => [
+          for (final r in rows)
+            GearShot(
+              gearIds: r
+                  .read<String>('gear_ids')
+                  .split(',')
+                  .where((e) => e.isNotEmpty)
+                  .toSet(),
+              time: r.read<DateTime>('timestamp'),
+              pourOver: r.read<String>('machine') == 'pourover',
+            ),
+        ],
+      );
+
   Future<Bean> insertBean(BeansCompanion bean) =>
       into(beans).insertReturning(_stampBean(bean));
 
@@ -1773,4 +1796,17 @@ extension ShotTaste on Shot {
     TasteAxis.astringent: tasteAstringent ?? 0,
     TasteAxis.bitter: tasteBitter ?? 0,
   };
+}
+
+/// A shot or brew as far as the desk gear is concerned.
+class GearShot {
+  const GearShot({
+    required this.gearIds,
+    required this.time,
+    this.pourOver = false,
+  });
+
+  final Set<String> gearIds;
+  final DateTime time;
+  final bool pourOver;
 }

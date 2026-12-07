@@ -458,6 +458,44 @@ class MachineNotifications {
     );
   }
 
+  /// A paper filter is down to [left] (FilterStockWatcher); [pourOver]: the
+  /// last use was a brew, so the count is in brews, else in shots.
+  Future<void> filtersLow(
+    String name,
+    int left, {
+    required bool pourOver,
+  }) async {
+    const alert = MachineAlert.filtersLow;
+    if (!settings.wants(alert)) {
+      ConnectionLog.write('notify', '${alert.name} skipped (switched off)');
+      return;
+    }
+    if (settings.onlyWhenClosed && inForeground) {
+      ConnectionLog.write('notify', '${alert.name} skipped (app in front)');
+      return;
+    }
+    if (!_permissionAsked) {
+      _permissionAsked = true;
+      await sink.requestPermission();
+    }
+    ConnectionLog.write('notify', '${alert.name} sent');
+    await sink.alert(
+      alert,
+      'Low on ${name.trim()}',
+      filtersLowText(left, pourOver: pourOver),
+    );
+  }
+
+  /// „Only 10 left · enough for 10 brews“.
+  static String filtersLowText(int left, {required bool pourOver}) {
+    final unit = pourOver
+        ? (left == 1 ? 'brew' : 'brews')
+        : (left == 1 ? 'shot' : 'shots');
+    return left == 0
+        ? 'None left · time to restock'
+        : 'Only $left left · enough for $left $unit';
+  }
+
   void _watchConnection() {
     final connected =
         socket.connectionState == MachineConnectionState.connected;

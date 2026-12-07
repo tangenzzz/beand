@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -8,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../../database/database.dart';
 import '../../models/gear.dart';
+import '../../services/filter_stock_watcher.dart';
 import '../../services/gear_store.dart';
 import '../../services/grinder_store.dart';
 import '../../services/water_store.dart';
@@ -54,12 +56,19 @@ class _MyCoffeeDeskScreenState extends State<MyCoffeeDeskScreen> {
   String? _openId;
   // Shots per grinder name; empty without a database (tests, previews).
   Stream<Map<String, int>>? _shotCounts;
+  // Shots and brews by desk gear: what is left of a filter's stock.
+  StreamSubscription<List<GearShot>>? _gearShotsSub;
+  List<GearShot> _gearShots = const [];
 
   @override
   void initState() {
     super.initState();
     try {
-      _shotCounts = context.read<AppDatabase>().watchGrinderShotCounts();
+      final db = context.read<AppDatabase>();
+      _shotCounts = db.watchGrinderShotCounts();
+      _gearShotsSub = db.watchGearShots().listen(
+        (shots) => setState(() => _gearShots = shots),
+      );
     } on ProviderNotFoundException {
       _shotCounts = null;
     }
@@ -68,6 +77,7 @@ class _MyCoffeeDeskScreenState extends State<MyCoffeeDeskScreen> {
 
   @override
   void dispose() {
+    _gearShotsSub?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -406,6 +416,7 @@ class _MyCoffeeDeskScreenState extends State<MyCoffeeDeskScreen> {
                       shotsOf: (g) => g.type == GearType.grinder
                           ? (counts.data?[g.model] ?? 0)
                           : null,
+                      stockOf: (g) => stockLeftOf(g, _gearShots),
                       chainsOf: (g) => [
                         for (final c in store.chainsOf(g.id)) c.name,
                       ],
@@ -521,6 +532,7 @@ class _Shelf extends StatelessWidget {
     required this.openId,
     required this.photoOf,
     required this.shotsOf,
+    required this.stockOf,
     required this.chainsOf,
     required this.onTap,
     required this.onEdit,
@@ -532,6 +544,7 @@ class _Shelf extends StatelessWidget {
   final String? openId;
   final File? Function(Gear) photoOf;
   final int? Function(Gear) shotsOf;
+  final int? Function(Gear) stockOf;
   final List<String> Function(Gear) chainsOf;
   final ValueChanged<Gear> onTap;
   final ValueChanged<Gear> onEdit;
@@ -564,6 +577,7 @@ class _Shelf extends StatelessWidget {
                   key: ValueKey(open.id),
                   gear: open,
                   shots: shotsOf(open),
+                  stockLeft: stockOf(open),
                   chains: chainsOf(open),
                 ),
         ),
@@ -882,11 +896,13 @@ class _GearDetail extends StatelessWidget {
     super.key,
     required this.gear,
     this.shots,
+    this.stockLeft,
     this.chains = const [],
   });
 
   final Gear gear;
   final int? shots;
+  final int? stockLeft;
   final List<String> chains;
 
   // A grinder with several burr sets: the fitted one is picked right here,
@@ -951,6 +967,7 @@ class _GearDetail extends StatelessWidget {
           for (final (key, value) in gearDetailRows(
             gear,
             shots: shots,
+            stockLeft: stockLeft,
             chains: chains,
           ))
             Container(

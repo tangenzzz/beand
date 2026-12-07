@@ -62,10 +62,12 @@ Set<BrewMode> defaultBrewModes(GearType type) => switch (type) {
 };
 
 /// Key-value lines of the detail. [shots] is the grinder's shot count,
+/// [stockLeft] what is left of a filter's stock (else the stock as entered),
 /// [chains] the names of the chains the piece belongs to.
 List<(String, String)> gearDetailRows(
   Gear g, {
   int? shots,
+  int? stockLeft,
   List<String> chains = const [],
 }) => [
   if (g.type == GearType.grinder)
@@ -77,7 +79,7 @@ List<(String, String)> gearDetailRows(
       if ('$v'.trim().isNotEmpty)
         (f.label, f.unit == null ? _n(v) : '${_n(v)} ${f.unit}'),
   if (g.type == GearType.grinder && shots != null) ('Shots', '$shots'),
-  if (g.stock != null) ('Stock', '${g.stock}'),
+  if (g.stock != null) ('Stock', '${stockLeft ?? g.stock}'),
   if (chains.isNotEmpty) ('Chains', chains.join(', ')),
 ];
 

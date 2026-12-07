@@ -41,6 +41,12 @@ class GearUse {
   /// ratios used – the ground for comparing two grinders like for like.
   final beanRuns = <RunKey, BeanRun>{};
 
+  /// Shots and brews since the stock was entered (all time).
+  int usedFromStock = 0;
+
+  /// What is left of a filter's stock; null without one.
+  int? get stockLeft => gear?.stockLeft(usedFromStock);
+
   int get uses => shots + brews;
   bool get onDesk => gear != null;
 }
@@ -220,6 +226,7 @@ class GearStats {
           ? (s.finalWeight ?? 0)
           : (s.flowVolumeMl ?? s.finalWeight ?? 0);
       for (final p in {...pieces}) {
+        if (p.gear?.takesFromStock(s.time) ?? false) p.usedFromStock++;
         if (p.firstUse == null || s.time.isBefore(p.firstUse!)) {
           p.firstUse = s.time;
         }

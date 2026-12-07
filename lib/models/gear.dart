@@ -92,8 +92,33 @@ class Gear {
   /// Type-specific values, JSON-safe (strings, numbers, lists).
   final Map<String, Object?> specs;
 
-  /// Consumables on hand, e.g. paper filters.
+  /// Consumables on hand, e.g. paper filters, as last entered. Every shot
+  /// or brew with this piece after [stockSince] uses one; see [stockLeft].
   final int? stock;
+
+  /// Spec key: when [stock] was last entered (ISO 8601). In the specs, so
+  /// it syncs and backs up with the piece and needs no new field.
+  static const stockSinceKey = 'stockSince';
+
+  /// When [stock] was entered; null for stock from before 2026-12-07
+  /// (FilterStockWatcher stamps it then).
+  DateTime? get stockSince => switch (specs[stockSinceKey]) {
+    final String v => DateTime.tryParse(v),
+    _ => null,
+  };
+
+  /// Whether a shot or brew at [time] took one from [stock].
+  bool takesFromStock(DateTime time) {
+    final since = stockSince;
+    return stock != null && since != null && time.isAfter(since);
+  }
+
+  /// What is left of [stock] after [used] shots and brews since it was
+  /// entered; null without a stock.
+  int? stockLeft(int used) {
+    final s = stock;
+    return s == null ? null : (s - used).clamp(0, s);
+  }
 
   bool usedFor(BrewMode mode) => brewModes.contains(mode);
 

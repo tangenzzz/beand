@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../database/database.dart';
 import '../../models/gear.dart';
 import '../../scale/brew_scale.dart';
+import '../../services/filter_stock_watcher.dart';
 import '../../services/gear_store.dart';
 import '../../services/grinder_store.dart';
 import '../../services/water_store.dart';
@@ -196,6 +198,30 @@ class _GearDialogState extends State<_GearDialog> {
   /// The piece's ID — for a new one set once the photo saved it early.
   late String? _id = widget.gear?.id;
 
+  /// The stock as shown: what is left after the shots and brews since it
+  /// was entered. Saved unchanged, the count goes on; a new number starts
+  /// it anew (FilterStockWatcher).
+  late int? _stockShown = widget.gear?.stock;
+
+  @override
+  void initState() {
+    super.initState();
+    final gear = widget.gear;
+    if (gear?.stock == null) return;
+    final AppDatabase database;
+    try {
+      database = context.read<AppDatabase>();
+    } on ProviderNotFoundException {
+      return; // Tests without a database: the stock as entered.
+    }
+    database.watchGearShots().first.then((shots) {
+      if (!mounted || _stock.text.trim() != '${gear!.stock}') return;
+      final left = stockLeftOf(gear, shots);
+      _stockShown = left;
+      _stock.text = '$left';
+    });
+  }
+
   @override
   void dispose() {
     for (final c in [_brand, _model, _stock, ..._specs.values]) {
@@ -238,7 +264,15 @@ class _GearDialogState extends State<_GearDialog> {
           f.key: f.numeric ? (_parse(text) ?? text) : text,
       'shape': ?_shape,
     };
-    final stock = int.tryParse(_stock.text.trim());
+    final entered = int.tryParse(_stock.text.trim());
+    // Unchanged: keep the count running from the old entry.
+    final keep = entered != null && entered == _stockShown;
+    final stock = keep ? existing?.stock ?? entered : entered;
+    if (entered == null) {
+      specs.remove(Gear.stockSinceKey);
+    } else if (!keep || existing?.stockSince == null) {
+      specs[Gear.stockSinceKey] = DateTime.now().toIso8601String();
+    }
     return context
         .read<GearStore>()
         .save(

@@ -138,7 +138,7 @@ extension on _StatisticsScreenState {
                   value: '${f.uses}',
                   detail: [
                     'used ${f.uses}',
-                    if (f.gear?.stock case final left?) '$left left in stock',
+                    if (f.stockLeft case final left?) '$left left in stock',
                   ].join(' · '),
                 ),
             ],
@@ -659,7 +659,7 @@ class _GearSheet extends StatelessWidget {
               ),
             _Num('Since', use.firstUse == null ? '–' : _date(use.firstUse!)),
           ]),
-        if (use.gear?.stock case final left? when use.type == GearType.filter)
+        if (use.stockLeft case final left? when use.type == GearType.filter)
           Padding(
             padding: const EdgeInsets.only(top: 16),
             child: _Hint([

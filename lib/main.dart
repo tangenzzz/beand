@@ -32,6 +32,7 @@ import 'services/restore_swap.dart';
 import 'services/connection_log.dart';
 import 'services/first_run.dart';
 import 'services/bundled_licenses.dart';
+import 'services/filter_stock_watcher.dart';
 import 'services/gear_store.dart';
 import 'services/grinder_store.dart';
 import 'services/water_store.dart';
@@ -218,6 +219,14 @@ Future<void> main() async {
     database: database,
     settings: appSettings,
     onEmptied: (bean, left) => machineNotifications.bagEmptied(bean.name, left),
+  ).start();
+  // Paper filters count down with each shot or brew (My Coffee Desk →
+  // Stock) and may say when ten are left (Settings → Notifications).
+  FilterStockWatcher(
+    database: database,
+    gear: gear,
+    onLow: (g, left, {required pourOver}) =>
+        machineNotifications.filtersLow(g.label, left, pourOver: pourOver),
   ).start();
 
   // GaggiMate: only connect if the pill is shown at all — otherwise

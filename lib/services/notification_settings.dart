@@ -10,7 +10,10 @@ enum MachineAlert {
   connectionLost('Connection lost'),
   // Not the machine's: a shot or brew left the bag (nearly) empty
   // (BagEmptyWatcher). Kept last, the notification ids follow the index.
-  bagEmpty('Bag empty');
+  bagEmpty('Bag empty'),
+  // Paper filters down to [FilterStockWatcher.lowAt] (My Coffee Desk →
+  // Filters → Stock). Last again: the ids follow the index.
+  filtersLow('Filters low');
 
   const MachineAlert(this.label);
   final String label;
