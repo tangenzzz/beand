@@ -245,4 +245,149 @@ void main() {
     });
     expect(espressoStyleOf(p), EspressoStyle.blooming);
   });
+
+  // The four blueprints of meticulous-mcp (server.py, "Espresso Profile
+  // Blueprints"), with neutral names so the numbers decide.
+  group('meticulous-mcp blueprints', () {
+    Map<String, dynamic> weight(num g) => {'type': 'weight', 'value': g};
+
+    test('Classic Lever is a lever', () {
+      final p = profile('Blueprint 1', 36, [
+        stage(
+          'Pre-infusion',
+          'flow',
+          [
+            [0, 3],
+          ],
+          exits: [pressureExit(2)],
+        ),
+        stage(
+          'Infusion',
+          'pressure',
+          [
+            [0, 9],
+          ],
+          exits: [weight(25)],
+        ),
+        stage(
+          'Tapering',
+          'pressure',
+          [
+            [0, 9],
+            [10, 5],
+          ],
+          exits: [weight(36)],
+        ),
+      ]);
+      expect(espressoStyleOf(p), EspressoStyle.lever);
+    });
+
+    test('Turbo Shot (6 bar, no flow target) is a turbo', () {
+      final p = profile('Blueprint 2', 54, [
+        stage(
+          'Pre-infusion',
+          'flow',
+          [
+            [0, 6],
+          ],
+          exits: [pressureExit(1.5)],
+        ),
+        stage(
+          'Infusion',
+          'pressure',
+          [
+            [0, 6],
+          ],
+          exits: [time(15)],
+        ),
+        stage(
+          'Tapering',
+          'pressure',
+          [
+            [0, 6],
+            [10, 3],
+          ],
+          exits: [weight(54)],
+        ),
+      ]);
+      expect(espressoStyleOf(p), EspressoStyle.turbo);
+    });
+
+    test('Soup Shot is an allongé', () {
+      final p = profile('Blueprint 3', 72, [
+        stage(
+          'Pre-wet',
+          'flow',
+          [
+            [0, 4],
+          ],
+          exits: [weight(10)],
+        ),
+        stage(
+          'Infusion',
+          'flow',
+          [
+            [0, 8],
+          ],
+          exits: [weight(72)],
+        ),
+      ]);
+      expect(espressoStyleOf(p), EspressoStyle.allonge);
+    });
+
+    test('Bloom & Extract is blooming', () {
+      final p = profile('Blueprint 4', 38, [
+        stage(
+          'Pre-infusion',
+          'flow',
+          [
+            [0, 3],
+          ],
+          exits: [pressureExit(2)],
+        ),
+        stage(
+          'Hold',
+          'flow',
+          [
+            [0, 0],
+          ],
+          exits: [time(20)],
+        ),
+        stage(
+          'Infusion',
+          'pressure',
+          [
+            [0, 8],
+          ],
+          exits: [weight(30)],
+        ),
+        stage(
+          'Tapering',
+          'pressure',
+          [
+            [0, 8],
+            [10, 4],
+          ],
+          exits: [weight(38)],
+        ),
+      ]);
+      expect(espressoStyleOf(p), EspressoStyle.blooming);
+    });
+
+    test('6 bar at a short ratio stays standard', () {
+      final p = profile('Gentle', 36, [
+        stage(
+          'Infusion',
+          'pressure',
+          [
+            [0, 6],
+          ],
+          exits: [weight(36)],
+        ),
+      ]);
+      expect(espressoStyleOf(p), EspressoStyle.standard);
+      // The same profile pulled long by a real shot: 1:2.8 → turbo.
+      expect(espressoStyleOf(p, dose: 18, yieldGrams: 50), EspressoStyle.turbo);
+    });
+  });
 }

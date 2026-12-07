@@ -9,7 +9,9 @@ import 'shot_facts.dart';
 //  * Lever: a short soak, then a firm pressure peak that falls off.
 //  * Blooming: the puck rests with (almost) no flow before the extraction.
 //  * Turbo: coarse and fast — 4 ml/s or more through an open bed, low
-//    pressure, short.
+//    pressure, short. Also pressure-driven: the whole extraction at about
+//    6 bar with a ratio of 1:2.5 or more (the "Turbo Shot" blueprint of
+//    meticulous-mcp: 6 bar, taper to 3, 1:3).
 //  * Allongé: a long ratio, 1:4 and beyond.
 //  * Standard: everything else (flat 9 bar, simple flow profiles).
 //
@@ -41,6 +43,14 @@ const turboMinFlow = 4.0;
 /// regular flow profile that happens to start fast.
 const turboMaxPressure = 7.0;
 
+/// A pressure-driven turbo never goes above this (bar) during the
+/// extraction...
+const turboMaxPeakPressure = 6.5;
+
+/// ...and pulls a ratio of at least this — 6 bar for a 1:2 shot is just a
+/// gentle espresso.
+const turboMinRatio = 2.5;
+
 /// Below this pressure (bar) a pressure stage only wets the puck; its flow
 /// ceiling says nothing about the extraction.
 const infusionMaxPressure = 4.0;
@@ -62,7 +72,7 @@ const leverMinDecline = 2.5;
 /// Stages that only fill or wet the puck — their fast flow is not the
 /// extraction.
 final _fillName = RegExp(
-  r'fill|wet|saturat|flush|infus|pi\b|soak|bloom|rest|pause',
+  r'fill|wet|saturat|flush|pre-?inf|pi\b|soak|bloom|rest|pause',
   caseSensitive: false,
 );
 final _bloomName = RegExp(r'bloom|soak|rest\b|pause', caseSensitive: false);
@@ -88,7 +98,9 @@ EspressoStyle espressoStyleOf(
 
   final stages = profile.stages;
   if (_hasBloom(stages)) return EspressoStyle.blooming;
-  if (_isTurbo(stages)) return EspressoStyle.turbo;
+  if (_isTurbo(stages) || _isLowPressureTurbo(stages, ratio)) {
+    return EspressoStyle.turbo;
+  }
   if (_isLever(stages)) return EspressoStyle.lever;
   return EspressoStyle.standard;
 }
@@ -178,6 +190,23 @@ bool _isTurbo(List<ProfileStage> stages) {
     return true;
   }
   return false;
+}
+
+/// Extraction driven by pressure, never above 6.5 bar, and a long enough
+/// ratio — a turbo without a flow target.
+bool _isLowPressureTurbo(List<ProfileStage> stages, double? ratio) {
+  if (ratio == null || ratio < turboMinRatio) return false;
+  var extracts = false;
+  for (final s in stages) {
+    if (s.type != 'pressure') continue;
+    final max = _maxSetpoint(s);
+    if (max == null) continue;
+    if (max > turboMaxPeakPressure) return false;
+    if (max >= infusionMaxPressure && !_fillName.hasMatch(s.name)) {
+      extracts = true;
+    }
+  }
+  return extracts;
 }
 
 /// A pressure peak of 7 bar or more that falls by 2.5 bar or more later on
