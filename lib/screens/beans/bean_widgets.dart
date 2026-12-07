@@ -254,14 +254,14 @@ class BeanRow extends StatelessWidget {
     this.moreBags = 0,
     this.moreColor,
     this.details,
-    this.photoFooter,
+    this.ringFooter,
   });
 
   /// Under the origin line, e.g. the plans to finish the bag.
   final Widget? details;
 
-  /// Under the photo, e.g. the arrow folding [details].
-  final Widget? photoFooter;
+  /// Under the freshness ring, e.g. the arrow folding the plans.
+  final Widget? ringFooter;
 
   /// Further bags of this coffee: „+1“ next to the ring, in [moreColor], the
   /// state of the next one.
@@ -301,7 +301,8 @@ class BeanRow extends StatelessWidget {
           vertical: 10,
         ),
         child: Row(
-          crossAxisAlignment: details == null && photoFooter == null
+          // Unfolded plans make the row taller: everything at the top.
+          crossAxisAlignment: details == null
               ? CrossAxisAlignment.center
               : CrossAxisAlignment.start,
           children: [
@@ -326,7 +327,6 @@ class BeanRow extends StatelessWidget {
                           ),
                   ),
                 ),
-                ?photoFooter,
               ],
             ),
             const SizedBox(width: 14),
@@ -379,38 +379,48 @@ class BeanRow extends StatelessWidget {
               const SizedBox.shrink()
             else if (bean.isFrozen) ...[
               const SizedBox(width: 10),
-              _LongPress(
-                onLongPress: onFrozenLongPress,
-                child: showRing
-                    ? const FrozenRing()
-                    : Icon(Icons.ac_unit, color: context.colors.ice, size: 18),
+              _withFooter(
+                _LongPress(
+                  onLongPress: onFrozenLongPress,
+                  child: showRing
+                      ? const FrozenRing()
+                      : Icon(
+                          Icons.ac_unit,
+                          color: context.colors.ice,
+                          size: 18,
+                        ),
+                ),
               ),
             ] else if (bean.openedAt == null) ...[
               const SizedBox(width: 10),
               // Long press freezes it, like on the freshness ring.
-              _LongPress(
-                onLongPress: onFreshLongPress,
-                child: showRing
-                    ? const SealedRing()
-                    : Icon(
-                        Icons.lock_outline,
-                        color: context.colors.sealed,
-                        size: 18,
-                      ),
+              _withFooter(
+                _LongPress(
+                  onLongPress: onFreshLongPress,
+                  child: showRing
+                      ? const SealedRing()
+                      : Icon(
+                          Icons.lock_outline,
+                          color: context.colors.sealed,
+                          size: 18,
+                        ),
+                ),
               ),
             ] else if (days != null) ...[
               const SizedBox(width: 10),
-              _LongPress(
-                onLongPress: onFreshLongPress,
-                child: showRing
-                    ? FreshnessRing(days: days, roastLevel: bean.roastLevel)
-                    : Text(
-                        '$days d',
-                        style: TextStyle(
-                          color: context.colors.textSecondary,
-                          fontSize: 12,
+              _withFooter(
+                _LongPress(
+                  onLongPress: onFreshLongPress,
+                  child: showRing
+                      ? FreshnessRing(days: days, roastLevel: bean.roastLevel)
+                      : Text(
+                          '$days d',
+                          style: TextStyle(
+                            color: context.colors.textSecondary,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
+                ),
               ),
             ],
           ],
@@ -418,6 +428,11 @@ class BeanRow extends StatelessWidget {
       ),
     );
   }
+
+  // The ring with [ringFooter] right under it.
+  Widget _withFooter(Widget ring) => ringFooter == null
+      ? ring
+      : Column(mainAxisSize: MainAxisSize.min, children: [ring, ringFooter!]);
 }
 
 /// Compact row for a used-up bag in the bean list: a smaller, faded photo,

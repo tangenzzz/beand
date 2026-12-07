@@ -1,6 +1,7 @@
 import 'package:beand/database/database.dart';
 import 'package:beand/models/bag_plan.dart';
 import 'package:beand/screens/beans/bag_plan_section.dart';
+import 'package:beand/screens/beans/bean_widgets.dart';
 import 'package:beand/screens/live/plan_dose_hint.dart';
 import 'package:beand/services/app_settings.dart';
 import 'package:beand/services/bag_plan_service.dart';
@@ -201,5 +202,53 @@ void main() {
       service = BagPlanService(database: db, settings: AppSettings());
     });
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('folded, the arrow under the ring keeps the row as low', (
+    tester,
+  ) async {
+    late Bean bean;
+    service = BagPlanService(database: db, settings: AppSettings());
+    await tester.runAsync(() async {
+      bean = await db.insertBean(
+        BeansCompanion.insert(
+          openedAt: Value(DateTime(2026, 12)),
+          name: 'Gatomboya',
+        ),
+      );
+    });
+    Future<double> height({Widget? footer, Widget? details}) async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppSettings>.value(
+          value: AppSettings(),
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            home: Scaffold(
+              body: Column(
+                children: [
+                  BeanRow(
+                    bean: bean,
+                    onTap: () {},
+                    ringFooter: footer,
+                    details: details,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(BeanRow)).height;
+    }
+
+    final plain = await height();
+    expect(await height(footer: const SizedBox(width: 40, height: 16)), plain);
+    expect(
+      await height(
+        footer: const SizedBox(width: 40, height: 16),
+        details: const SizedBox(height: 60),
+      ),
+      greaterThan(plain),
+    );
   });
 }

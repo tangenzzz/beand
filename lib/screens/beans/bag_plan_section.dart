@@ -9,7 +9,7 @@ import '../../widgets/app_button.dart';
 /// (the last one a pour over), each a pill with what it is beside it.
 /// Tapping a pill chooses the plan — the Pre cards then show its dose and
 /// count next to the dose — tapping it again takes it back. Folded away
-/// with [BagPlanToggle] under the photo.
+/// with [BagPlanToggle] under the freshness ring.
 class BagPlanPills extends StatelessWidget {
   const BagPlanPills({super.key, required this.beanId});
 
@@ -72,7 +72,8 @@ class BagPlanPills extends StatelessWidget {
   }
 }
 
-/// Under the bean's photo: folds its plans ([BagPlanPills]) open and shut.
+/// Under the freshness ring: folds the plans ([BagPlanPills]) open and
+/// shut.
 /// Nothing while the bag has no plans.
 class BagPlanToggle extends StatelessWidget {
   const BagPlanToggle({super.key, required this.beanId});
@@ -87,16 +88,27 @@ class BagPlanToggle extends StatelessWidget {
     }
     final open = !service.collapsed(beanId);
     final chosen = service.chosenVariant(beanId) != null;
-    return IconButton(
-      key: ValueKey('bag-plan-toggle-$beanId'),
-      tooltip: open ? 'Hide plans' : 'Show plans to finish the bag',
-      visualDensity: VisualDensity.compact,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 44, minHeight: 28),
-      iconSize: 20,
-      color: chosen ? context.colors.accent : context.colors.textSecondary,
-      icon: Icon(open ? Icons.expand_less : Icons.expand_more),
-      onPressed: () => service.toggleCollapsed(beanId),
+    // Ring (40) and arrow (16) together are as high as the photo (56):
+    // folded, the row is as low as the others.
+    return Semantics(
+      button: true,
+      label: open ? 'Hide plans' : 'Show plans to finish the bag',
+      child: InkResponse(
+        key: ValueKey('bag-plan-toggle-$beanId'),
+        radius: 20,
+        onTap: () => service.toggleCollapsed(beanId),
+        child: SizedBox(
+          width: 40,
+          height: 16,
+          child: Icon(
+            open ? Icons.expand_less : Icons.expand_more,
+            size: 18,
+            color: chosen
+                ? context.colors.accent
+                : context.colors.textSecondary,
+          ),
+        ),
+      ),
     );
   }
 }

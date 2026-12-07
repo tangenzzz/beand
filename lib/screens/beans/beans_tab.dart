@@ -493,8 +493,11 @@ class _BeanListTile extends StatelessWidget {
                 onFreshLongPress: () => onFreeze(bean),
                 // Nearly empty: plans to finish it under the origin, the
                 // arrow folding them under the photo.
-                details: hasPlans(bean) ? BagPlanPills(beanId: bean.id) : null,
-                photoFooter: hasPlans(bean)
+                // Folded: only the arrow, the row as low as the others.
+                details: hasPlans(bean) && !plans!.collapsed(bean.id)
+                    ? BagPlanPills(beanId: bean.id)
+                    : null,
+                ringFooter: hasPlans(bean)
                     ? BagPlanToggle(beanId: bean.id)
                     : null,
               ),
