@@ -15,6 +15,8 @@ import 'connection_log.dart';
 /// bag whose newest shot is recent — so the first sync of a new device,
 /// which brings in months of old shots, does not mark (and announce) old
 /// bags. A bag the user marks as full again stays so until the next shot.
+/// A shot moved away (another bean, deleted) that lifts an empty bag back
+/// over the limit opens it again.
 ///
 /// Setting or changing the amount also marks, once and without a
 /// notification, every bag that is already below it (user decision
@@ -108,13 +110,49 @@ class BagEmptyWatcher {
     await _sub?.cancel();
   }
 
+  // A shot moved to another bean (or deleted) gives grams back: a bag that
+  // was empty only because of them — under the limit before, at or above
+  // it now — is open again. A bag the user emptied with plenty left (thrown
+  // away, given away) was never under the limit and stays empty.
+  Future<void> _reopen(Map<int, double> before, Map<int, double> usage) async {
+    final below = settings.emptyBelowGrams;
+    // Without a limit a bag counts as empty once nothing is left.
+    final limit = below > 0 ? below : 1.0;
+    for (final MapEntry(key: id, value: was) in before.entries) {
+      final used = usage[id] ?? 0;
+      if (used >= was) continue;
+      final bean = await (database.select(
+        database.beans,
+      )..where((b) => b.id.equals(id))).getSingleOrNull();
+      final total = bean?.weightGrams;
+      if (bean == null ||
+          bean.deleted ||
+          bean.emptiedAt == null ||
+          total == null ||
+          total <= 0) {
+        continue;
+      }
+      if (total - was >= limit || total - used < limit) continue;
+      await database.updateBean(
+        id,
+        const BeansCompanion(emptiedAt: Value(null)),
+      );
+      ConnectionLog.write(
+        'beans',
+        'bag open again (${(total - used).round()} g left after a shot moved)',
+      );
+    }
+  }
+
   Future<void> _check(Map<int, double> usage) async {
     final before = _last;
     _last = usage;
     // The first reading is what was there before: nothing just happened.
     if (before == null) return;
+    if (!settings.showBeanStock) return;
+    await _reopen(before, usage);
     final below = settings.emptyBelowGrams;
-    if (below <= 0 || !settings.showBeanStock) return;
+    if (below <= 0) return;
     for (final MapEntry(key: id, value: used) in usage.entries) {
       if (used <= (before[id] ?? 0)) continue;
       final bean = await (database.select(

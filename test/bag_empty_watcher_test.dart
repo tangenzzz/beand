@@ -75,6 +75,39 @@ void main() {
     expect(told, [('Guji', 8.0)]);
   });
 
+  test('moving the last shot to another bean opens the bag again', () async {
+    final guji = await bag(30);
+    final other = await bag(250);
+    watcher.start();
+    await settle();
+    await shot(guji.id, 18);
+    await shot(guji.id, 5); // 7 g left: empty
+    await settle();
+    expect((await reload(guji.id)).emptiedAt, now);
+    final last =
+        await (db.select(db.shots)
+              ..orderBy([(s) => OrderingTerm.desc(s.id)])
+              ..limit(1))
+            .getSingle();
+    await (db.update(db.shots)..where((s) => s.id.equals(last.id))).write(
+      ShotsCompanion(beanId: Value(other.id)),
+    );
+    await settle();
+    expect((await reload(guji.id)).emptiedAt, isNull);
+    expect((await reload(other.id)).emptiedAt, isNull);
+  });
+
+  test('a bag emptied by hand with plenty left stays empty', () async {
+    final guji = await bag(250);
+    await shot(guji.id, 18);
+    watcher.start();
+    await settle();
+    await db.updateBean(guji.id, BeansCompanion(emptiedAt: Value(now)));
+    await db.delete(db.shots).go();
+    await settle();
+    expect((await reload(guji.id)).emptiedAt, now);
+  });
+
   test('bags already low at start stay as they are', () async {
     final guji = await bag(20);
     await shot(guji.id, 18);
