@@ -786,11 +786,12 @@ class AppDatabase extends _$AppDatabase {
       null;
 
   // Grams used per bean: sum of the doses of all shots with this bean
-  // (shots without a dose don't count). Basis for the remaining amount.
+  // (deleted shots and shots without a dose don't count). Basis for the remaining amount.
   Stream<Map<int, double>> watchBeanUsage() =>
       customSelect(
         'SELECT bean_id, SUM(dose_grams) AS used FROM shots '
-        'WHERE bean_id IS NOT NULL AND dose_grams IS NOT NULL GROUP BY bean_id',
+        'WHERE bean_id IS NOT NULL AND dose_grams IS NOT NULL '
+        'AND deleted_at IS NULL GROUP BY bean_id',
         readsFrom: {shots},
       ).watch().map(
         (rows) => {

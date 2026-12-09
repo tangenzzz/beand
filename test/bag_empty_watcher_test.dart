@@ -97,6 +97,26 @@ void main() {
     expect((await reload(other.id)).emptiedAt, isNull);
   });
 
+  test('deleting the last shot opens the bag again', () async {
+    final guji = await bag(30);
+    watcher.start();
+    await settle();
+    await shot(guji.id, 18);
+    await shot(guji.id, 5); // 7 g left: empty
+    await settle();
+    expect((await reload(guji.id)).emptiedAt, now);
+    final last =
+        await (db.select(db.shots)
+              ..orderBy([(s) => OrderingTerm.desc(s.id)])
+              ..limit(1))
+            .getSingle();
+    await (db.update(db.shots)..where((s) => s.id.equals(last.id))).write(
+      ShotsCompanion(deletedAt: Value(now)),
+    );
+    await settle();
+    expect((await reload(guji.id)).emptiedAt, isNull);
+  });
+
   test('a bag emptied by hand with plenty left stays empty', () async {
     final guji = await bag(250);
     await shot(guji.id, 18);
