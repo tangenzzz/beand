@@ -209,9 +209,8 @@ class DialInStatusText extends StatelessWidget {
 /// Width of the fixed y labels on the left.
 const _labelW = 36.0;
 const _minCol = 36.0;
-const _dateH = 18.0;
 const _changeH = 24.0;
-const _headH = _dateH + _changeH;
+const _headH = _changeH;
 const _titleH = 24.0;
 const _plotTop = 8.0;
 const _xH = 20.0;
@@ -469,7 +468,6 @@ class _Title extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final v = series.shots[selected][metric];
-    final n = metric.isSetting ? series.changeCount(metric) : 0;
     return Padding(
       padding: const EdgeInsets.only(left: 4),
       child: Row(
@@ -483,13 +481,6 @@ class _Title extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          if (metric.isSetting) ...[
-            const SizedBox(width: 8),
-            Text(
-              'changed $n×',
-              style: TextStyle(color: colors.textTertiary, fontSize: 11),
-            ),
-          ],
           const Spacer(),
           Text(
             v == null ? '–' : metric.format(v),
@@ -523,7 +514,7 @@ class _BackPainter extends CustomPainter {
       canvas.drawRRect(
         RRect.fromLTRBR(
           layout.left(i) + 2,
-          _dateH,
+          0,
           layout.left(i + 1) - 2,
           bottom,
           const Radius.circular(6),
@@ -576,8 +567,8 @@ TextPainter _text(String s, TextStyle style, {double? maxWidth}) => TextPainter(
   ellipsis: maxWidth == null ? null : '…',
 )..layout(maxWidth: maxWidth ?? double.infinity);
 
-// Date bar (per day: date and roast age) and change bar (per shot: what
-// was changed; "2×" in the warning color for more than one).
+// Change bar: per shot what was changed ("2×" in the warning color for
+// more than one). No dates: the days are told apart by the lines.
 class _HeadPainter extends CustomPainter {
   _HeadPainter(this.layout, this.colors);
 
@@ -586,14 +577,6 @@ class _HeadPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final style = TextStyle(color: colors.textSecondary, fontSize: 10);
-    for (final d in layout.days) {
-      final l = layout.left(d.first), r = layout.left(d.last + 1);
-      final w = r - l - 4;
-      var tp = _text(dialInDayLabel(d.day, d.roastAge), style);
-      if (tp.width > w) tp = _text(_dayText(d.day), style, maxWidth: w);
-      tp.paint(canvas, Offset(l + (r - l - tp.width) / 2, 1));
-    }
     for (var i = 0; i < layout.count; i++) {
       final c = layout.series.changes[i];
       if (c.isEmpty) continue;
@@ -609,7 +592,7 @@ class _HeadPainter extends CustomPainter {
       );
       tp.paint(
         canvas,
-        Offset(layout.x(i) - tp.width / 2, _dateH + (_changeH - tp.height) / 2),
+        Offset(layout.x(i) - tp.width / 2, (_changeH - tp.height) / 2),
       );
     }
   }
