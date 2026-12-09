@@ -533,7 +533,7 @@ class _BackPainter extends CustomPainter {
     }
     final line = Paint()
       ..color = colors.divider
-      ..strokeWidth = 1;
+      ..strokeWidth = 0.5;
     for (final d in layout.days.skip(1)) {
       final x = layout.left(d.first);
       canvas.drawLine(Offset(x, 0), Offset(x, bottom), line);
@@ -681,7 +681,7 @@ class DialInChartPainter extends CustomPainter {
     }
     final grid = Paint()
       ..color = colors.divider
-      ..strokeWidth = 1;
+      ..strokeWidth = 0.5;
     for (final v in scale.grid) {
       canvas.drawLine(Offset(0, scale.y(v)), Offset(w, scale.y(v)), grid);
     }
