@@ -60,6 +60,8 @@ class BagPlanService extends ChangeNotifier {
   Map<int, double>? _usage;
   Map<int, Bean>? _beans;
   final _chosen = <int, ({BagPlan plan, DateTime at})>{};
+  // Taken back plans: (bean, pour over) → when the plan had been chosen.
+  final _takenBack = <(int, bool), DateTime>{};
   final _collapsed = <int>{};
 
   // Bags whose plans have shown up once: folding them stays.
@@ -149,14 +151,28 @@ class BagPlanService extends ChangeNotifier {
 
   /// Chooses [plan] for the bag; the same one again takes it back.
   void choose(int beanId, BagPlan plan) {
+    final active = activeFor(beanId);
     if (chosenVariant(beanId) == plan.variant) {
-      _chosen.remove(beanId);
+      final at = _chosen.remove(beanId)!.at;
+      // Taken back: the Pre cards go back to their usual dose and grind,
+      // even if they are not on screen right now (see [takeBack]).
+      if (active != null && active.shots > 0) _takenBack[(beanId, false)] = at;
+      if (active != null && active.brews > 0) _takenBack[(beanId, true)] = at;
     } else {
       _chosen[beanId] = (plan: plan, at: _now());
+      _takenBack
+        ..remove((beanId, false))
+        ..remove((beanId, true));
     }
     _save();
     notifyListeners();
   }
+
+  /// If the plan for [beanId] was taken back since the Pre-Shot
+  /// ([pourOver] false) or Pre-Brew card last asked: when it had been
+  /// chosen (shots since were made by the plan). Asking clears it.
+  DateTime? takeBack(int beanId, {required bool pourOver}) =>
+      _takenBack.remove((beanId, pourOver));
 
   bool collapsed(int beanId) => _collapsed.contains(beanId);
 

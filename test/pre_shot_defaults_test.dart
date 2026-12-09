@@ -724,7 +724,9 @@ void main() {
   });
 
   testWidgets('Pre Shot: a chosen plan to finish the bag sets the dose, ×n '
-      'beside it', (tester) async {
+      'beside it; taken back off screen, the usual dose and grind return', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -732,19 +734,25 @@ void main() {
     final settings = AppSettings();
     late int beanId;
     late BagPlanService plans;
+    Future<void> shot(DateTime at, double dose, String grind) => db
+        .into(db.shots)
+        .insert(
+          ShotsCompanion.insert(
+            timestamp: at,
+            profileName: const Value('Soup'),
+            beanId: Value(beanId),
+            doseGrams: Value(dose),
+            grindSize: Value(grind),
+            machine: const Value('meticulous'),
+          ),
+        );
     await tester.runAsync(() async {
       final bean = await db.insertBean(
         BeansCompanion.insert(name: 'Gatomboya', weightGrams: const Value(130)),
       );
       beanId = bean.id;
       for (var i = 0; i < 4; i++) {
-        await insertShot(
-          db,
-          at: DateTime(2026, 12, 1, i),
-          profile: 'Soup',
-          beanId: beanId,
-          dose: 18,
-        );
+        await shot(DateTime(2026, 12, 1, i), 18, '2.5');
       }
       plans = BagPlanService(
         database: db,
@@ -756,45 +764,69 @@ void main() {
     // 58 g left: plan A is 3 × 19 g (1 g stays).
     plans.choose(beanId, plans.plansFor(beanId).first);
     final service = FakeService();
-    final setup = ShotSetup.inMemory(beanId: beanId, doseGrams: 18);
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          Provider<AppDatabase>.value(value: db),
-          ChangeNotifierProvider<AppSettings>.value(value: settings),
-          ChangeNotifierProvider<ShotSetup>.value(value: setup),
-          ChangeNotifierProvider<BagPlanService>.value(value: plans),
-          ChangeNotifierProvider<MeticulousSocketService>.value(value: service),
-          ChangeNotifierProvider<EspressoMachine>.value(value: service),
-          ChangeNotifierProvider<GaggiMateService>.value(
-            value: offlineGaggiMate(),
-          ),
-          ChangeNotifierProvider<LiveShotService>.value(
-            value: MeticulousLiveShotService(service)..start(),
-          ),
-        ],
-        child: MaterialApp(
-          theme: buildAppTheme(),
-          home: const Scaffold(
-            body: SingleChildScrollView(child: PreShotCard()),
+    final setup = ShotSetup.inMemory(
+      beanId: beanId,
+      doseGrams: 18,
+      grindSize: 2.5,
+      profileName: 'Soup',
+    );
+    Future<void> show(bool card) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<AppDatabase>.value(value: db),
+            ChangeNotifierProvider<AppSettings>.value(value: settings),
+            ChangeNotifierProvider<ShotSetup>.value(value: setup),
+            ChangeNotifierProvider<BagPlanService>.value(value: plans),
+            ChangeNotifierProvider<MeticulousSocketService>.value(
+              value: service,
+            ),
+            ChangeNotifierProvider<EspressoMachine>.value(value: service),
+            ChangeNotifierProvider<GaggiMateService>.value(
+              value: offlineGaggiMate(),
+            ),
+            ChangeNotifierProvider<LiveShotService>.value(
+              value: MeticulousLiveShotService(service)..start(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: card ? const PreShotCard() : const Text('Beans'),
+              ),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 200)),
-    );
-    await tester.pump();
-    await tester.pump();
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await show(true);
     expect(setup.doseGrams, 19);
     expect(find.text('19 g'), findsOneWidget);
     expect(find.text('× 3'), findsOneWidget);
 
-    // Taken back: the dose from before the plan.
+    // A shot by the plan (other grind), then on another tab the plan is
+    // taken back: back on the card, the values from before the plan.
+    await tester.runAsync(() async {
+      await shot(DateTime(2026, 12, 7, 1), 19, '3.0');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    setup.setGrind(3.0);
+    await show(false);
     plans.choose(beanId, plans.plansFor(beanId).first);
-    await tester.pump();
+    await show(true);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
     await tester.pump();
     expect(setup.doseGrams, 18);
+    expect(setup.grindSize, 2.5);
     expect(find.text('18 g'), findsOneWidget);
     expect(find.text('× 3'), findsNothing);
 

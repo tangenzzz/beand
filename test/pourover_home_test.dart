@@ -351,8 +351,8 @@ void main() {
     },
   );
 
-  testWidgets('Pre Brew: a chosen plan sets the dose, taken back the old '
-      'one returns', (tester) async {
+  testWidgets('Pre Brew: a chosen plan sets the dose, taken back off screen '
+      'the recipe\'s returns', (tester) async {
     late int beanId;
     late BagPlanService plans;
     final settings = AppSettings();
@@ -393,7 +393,15 @@ void main() {
       await tester.pump();
       expect(brew.setup.doseGrams, 17.5);
       expect(find.text('× 4'), findsOneWidget);
+      // Taken back on another tab: back on the card, the recipe's dose.
+      await tester.pumpWidget(const SizedBox());
       plans.choose(beanId, plans.plansFor(beanId).first);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<BagPlanService>.value(
+          value: plans,
+          child: wrap(),
+        ),
+      );
       await tester.pump();
       await tester.pump();
       expect(brew.setup.doseGrams, 15);

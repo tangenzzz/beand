@@ -1182,6 +1182,7 @@ class AppDatabase extends _$AppDatabase {
     required String profileName,
     Iterable<int>? beanIds,
     String? machine,
+    DateTime? before,
   }) {
     final query = select(shots)
       ..where(
@@ -1194,6 +1195,9 @@ class AppDatabase extends _$AppDatabase {
       ..limit(1);
     if (beanIds != null) query.where((s) => s.beanId.isIn(beanIds.toList()));
     if (machine != null) query.where((s) => s.machine.equals(machine));
+    if (before != null) {
+      query.where((s) => s.timestamp.isSmallerThanValue(before));
+    }
     return query.getSingleOrNull();
   }
 

@@ -22,6 +22,7 @@ import '../../widgets/app_button.dart';
 import 'add_profile_dialog.dart';
 import 'brew_control_button.dart';
 import 'ruler_picker.dart';
+import '../../services/bag_plan_service.dart';
 import 'plan_dose_hint.dart';
 import 'tile_title.dart';
 import 'chain_choice.dart';
@@ -89,11 +90,6 @@ class _PreShotCardState extends State<PreShotCard>
   // The plan dose last set (bean and grams): a new plan or a new dose after
   // a shot sets the dose again, a dose changed by hand stays till then.
   String? _planKey;
-  // The plan's bean, the dose it set and the dose from before it (back when
-  // the plan is taken back).
-  int? _planBean;
-  double? _planDose;
-  double? _beforePlan;
 
   // "Heating..." lets the dots breathe — a rise and fall instead of an
   // abrupt 0..3 cycle.
@@ -125,46 +121,39 @@ class _PreShotCardState extends State<PreShotCard>
     });
   }
 
-  // A chosen plan to finish the bag sets the dose (Beans tab); taken back,
-  // the dose from before the plan returns (or, not known, the last shot's
-  // with this profile and bean).
+  // A chosen plan to finish the bag sets the dose (Beans tab); taken back
+  // (here or while the card was off screen), dose and grind go back to the
+  // usual ones: the last shot's with this profile and bean.
   void _followPlan() {
     final beanId = _selectedBeanId;
     final next = planNext(context, beanId, pourOver: false);
     final key = next == null ? null : '$beanId:${next.dose}';
-    if (key == _planKey) return;
-    final wasPlan = _planKey != null;
-    final samePlanBean = _planBean == beanId;
-    _planKey = key;
-    if (next == null) {
-      final dose = _planDose;
-      final before = _beforePlan;
-      _planBean = _planDose = _beforePlan = null;
-      // Only for the same bean (another bean brings its own values) and if
-      // the plan's dose was not changed by hand since.
-      if (!wasPlan || !samePlanBean || _doseGrams != dose) return;
+    final service = BagPlanService.maybeOf(context, listen: false);
+    final chosenAt = next == null && beanId != null
+        ? service?.takeBack(beanId, pourOver: false)
+        : null;
+    if (chosenAt != null) {
+      _planKey = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
         final profileName = _selectedProfileName;
-        if (before != null) {
-          setState(() => _doseGrams = before);
-          context.read<ShotSetup>().setDose(before);
-        } else if (profileName != null) {
-          unawaited(
-            _applyLastShotSetup(profileName: profileName, beanId: beanId),
-          );
-        }
+        if (!mounted || profileName == null) return;
+        unawaited(
+          _applyLastShotSetup(
+            profileName: profileName,
+            beanId: beanId,
+            // The shots made by the plan don't count.
+            before: chosenAt,
+          ),
+        );
       });
       return;
     }
-    if (!wasPlan || !samePlanBean) {
-      _beforePlan = _doseGrams;
-      _planBean = beanId;
-    }
+    if (key == _planKey) return;
+    _planKey = key;
+    if (next == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final dose = next.dose.clamp(_doseMin, _doseMax);
-      _planDose = dose;
       setState(() => _doseGrams = dose);
       context.read<ShotSetup>().setDose(dose);
     });
@@ -701,6 +690,7 @@ class _PreShotCardState extends State<PreShotCard>
     required String profileName,
     int? beanId,
     bool expectBean = true,
+    DateTime? before,
   }) async {
     final machineKey = context.read<EspressoMachine>().machineKey;
     final db = context.read<AppDatabase>();
@@ -716,6 +706,7 @@ class _PreShotCardState extends State<PreShotCard>
           ? [beanId]
           : coffeeBagIds(_beanList, bag),
       machine: machineKey,
+      before: before,
     );
     if (shot == null || !mounted) return;
     // Changed in the meantime (tapped twice quickly)? Then discard.
