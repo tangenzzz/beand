@@ -22,6 +22,7 @@ import '../../services/ai/ai_settings.dart';
 import '../../services/ai/bean_extraction.dart';
 import '../../services/app_settings.dart';
 import '../../theme/app_theme.dart';
+import '../dial_in/dial_in_card.dart';
 import 'bean_stock.dart';
 import 'bean_suggestions.dart';
 import 'bean_widgets.dart';
@@ -1355,6 +1356,11 @@ class _BeanFormScreenState extends State<BeanFormScreen> {
             ),
             const SizedBox(height: 8),
             _bagCarousel(coffee),
+            if (coffee != null)
+              DialInCoffeeCard(
+                coffeeKey: coffee.key,
+                coffeeName: coffee.details.name,
+              ),
             if (_editing && !_isNew)
               Padding(
                 padding: const EdgeInsets.only(top: 16),

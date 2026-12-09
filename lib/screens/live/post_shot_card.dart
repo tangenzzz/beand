@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../database/database.dart';
 import '../../services/ai/ai_settings.dart';
+import '../../services/dial_in_source.dart';
 import '../../services/live_shot_service.dart';
 import '../../services/setup_suggestion.dart';
 import '../../services/shot_setup.dart';
@@ -19,6 +20,7 @@ import '../history/history_logic.dart';
 import '../history/history_widgets.dart';
 import '../history/shot_detail_screen.dart';
 import '../../widgets/app_button.dart';
+import '../dial_in/dial_in_screen.dart';
 import 'tile_title.dart';
 
 // Post-shot card: the most recently saved shot with rating (stars and taste
@@ -422,7 +424,8 @@ class _Body extends StatelessWidget {
         Divider(height: 1, color: context.colors.divider),
         const SizedBox(height: 12),
         _TasteBlock(shot: shot),
-        const SizedBox(height: 10),
+        _DialInLink(shot: shot),
+        const SizedBox(height: 4),
         Expanded(
           child: ShotNotesField(
             shotId: shot.id,
@@ -462,6 +465,69 @@ class _TasteBlockState extends State<_TasteBlock> {
         previous: snapshot.data,
         onChanged: (axis, value) => db.setShotRate(widget.shot.id, axis, value),
       ),
+    );
+  }
+}
+
+// "Open dial-in" under the rating: the coffee × profile of this shot, to see
+// what the last changes did. Nothing for Pour Over or a shot without bean
+// or profile.
+class _DialInLink extends StatefulWidget {
+  const _DialInLink({required this.shot});
+
+  final Shot shot;
+
+  @override
+  State<_DialInLink> createState() => _DialInLinkState();
+}
+
+class _DialInLinkState extends State<_DialInLink> {
+  late Future<({String coffee, String profile, String name})?> _target =
+      _find();
+
+  Future<({String coffee, String profile, String name})?> _find() =>
+      dialInOfShot(context.read<AppDatabase>(), widget.shot);
+
+  @override
+  void didUpdateWidget(_DialInLink old) {
+    super.didUpdateWidget(old);
+    final a = old.shot, b = widget.shot;
+    if (a.id != b.id ||
+        a.beanId != b.beanId ||
+        a.profileName != b.profileName) {
+      _target = _find();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: _target,
+      builder: (context, snap) {
+        final t = snap.data;
+        if (t == null) return const SizedBox(height: 6);
+        return Center(
+          child: TextButton(
+            key: const ValueKey('open-dial-in'),
+            style: TextButton.styleFrom(
+              foregroundColor: context.colors.accent,
+              minimumSize: const Size(0, 44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => DialInScreen(
+                  coffeeKey: t.coffee,
+                  profileKey: t.profile,
+                  coffeeName: t.name,
+                  shotId: widget.shot.id,
+                ),
+              ),
+            ),
+            child: const Text('Open dial-in'),
+          ),
+        );
+      },
     );
   }
 }
