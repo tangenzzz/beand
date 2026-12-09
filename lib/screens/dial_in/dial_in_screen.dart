@@ -628,7 +628,7 @@ class _XPainter extends CustomPainter {
 }
 
 /// One chart: settings as a step line in the secondary color (the value
-/// holds until the next change), results as a line with dots in the accent;
+/// holds until the next change), results as a white line with dots;
 /// a missing value leaves a gap.
 class DialInChartPainter extends CustomPainter {
   DialInChartPainter({
@@ -668,7 +668,7 @@ class DialInChartPainter extends CustomPainter {
     }
 
     final setting = metric.isSetting;
-    final color = setting ? colors.textSecondary : colors.accent;
+    final color = setting ? colors.textSecondary : colors.textPrimary;
     final path = Path();
     double? prev;
     for (var i = 0; i < shots.length; i++) {
