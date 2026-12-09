@@ -10,13 +10,15 @@ import 'shot_rating.dart';
 /// One row of the chart stack. [isSetting]: a value the user sets before the
 /// shot (drawn as steps, counted as a change); otherwise a result.
 enum DialInMetric {
-  match('Match', isSetting: false, target: (80, 100)),
+  // Settings first (what was set), then results (what came out) — the
+  // chart stack keeps this order.
   grind('Grind', short: 'Grind'),
   dose('Dose', unit: ' g', decimals: 1, short: 'Dose'),
   yieldG('Yield', unit: ' g', decimals: 1, short: 'Yield'),
-  ratio('Ratio', isSetting: false, decimals: 2),
   temperature('Temperature', unit: ' °C', decimals: 1, short: 'Temp'),
+  match('Match', isSetting: false, target: (80, 100)),
   shotTime('Shot time', isSetting: false, unit: ' s'),
+  ratio('Ratio', isSetting: false, decimals: 2),
   // No TDS reading is stored yet: the chart stays hidden until there is.
   ey('EY', isSetting: false, unit: ' %', decimals: 1, target: (18, 22));
 

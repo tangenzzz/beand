@@ -214,9 +214,18 @@ const _changeH = 24.0;
 const _headH = _dateH + _changeH;
 const _titleH = 24.0;
 const _plotTop = 8.0;
-const _plotH = 62.0;
-const _chartH = _plotTop + _plotH + 8;
 const _xH = 20.0;
+
+/// Line between the settings and the results.
+const _splitH = 21.0;
+
+/// Plot height: Match large, settings low, other results in between.
+double _plotH(DialInMetric m) => m == DialInMetric.match
+    ? 110
+    : m.isSetting
+    ? 38
+    : 48;
+double _chartH(DialInMetric m) => _plotTop + _plotH(m) + 8;
 
 /// Where the shots' columns lie: shared by every chart, so all line up.
 class DialInLayout {
@@ -235,7 +244,18 @@ class DialInLayout {
 
   int get count => series.shots.length;
   double get width => col * count;
-  double get height => _headH + metrics.length * (_titleH + _chartH) + _xH;
+
+  /// The first result after a setting: the line goes above it.
+  int? get split {
+    final i = metrics.indexWhere((m) => !m.isSetting);
+    return i > 0 ? i : null;
+  }
+
+  double get height =>
+      _headH +
+      metrics.fold(0.0, (h, m) => h + _titleH + _chartH(m)) +
+      (split == null ? 0 : _splitH) +
+      _xH;
   double x(int i) => col * (i + 0.5);
   double left(int i) => col * i;
   bool changed(int i) => series.changes[i].isNotEmpty;
@@ -245,7 +265,6 @@ class DialInLayout {
 }
 
 /// Value range of a chart: min/max of the values with ~15 % room.
-/// Value range of a chart.
 class DialInScale {
   factory DialInScale.of(DialInSeries series, DialInMetric m) {
     final vs = [
@@ -255,14 +274,14 @@ class DialInScale {
     final lo = vs.reduce(math.min), hi = vs.reduce(math.max);
     var span = hi - lo;
     if (span < 1e-9) span = math.max(lo.abs() * 0.1, 1);
-    return DialInScale._(lo, hi, lo - span * 0.15, hi + span * 0.15);
+    return DialInScale._(lo, hi, lo - span * 0.15, hi + span * 0.15, _plotH(m));
   }
 
-  DialInScale._(this.dataLo, this.dataHi, this.lo, this.hi);
+  DialInScale._(this.dataLo, this.dataHi, this.lo, this.hi, this.height);
 
-  final double dataLo, dataHi, lo, hi;
+  final double dataLo, dataHi, lo, hi, height;
 
-  double y(double v) => _plotTop + (1 - (v - lo) / (hi - lo)) * _plotH;
+  double y(double v) => _plotTop + (1 - (v - lo) / (hi - lo)) * height;
 
   List<double> get grid =>
       (dataHi - dataLo).abs() < 1e-9 ? [dataLo] : [dataLo, dataHi];
@@ -340,11 +359,13 @@ class _DialInChartStackState extends State<DialInChartStack> {
                             size: Size(layout.width, _headH),
                             painter: _HeadPainter(layout, colors),
                           ),
-                          for (final m in layout.metrics) ...[
+                          for (final (i, m) in layout.metrics.indexed) ...[
+                            if (i == layout.split)
+                              const SizedBox(height: _splitH),
                             const SizedBox(height: _titleH),
                             CustomPaint(
                               key: ValueKey('dial-in-chart-${m.name}'),
-                              size: Size(layout.width, _chartH),
+                              size: Size(layout.width, _chartH(m)),
                               painter: DialInChartPainter(
                                 layout: layout,
                                 metric: m,
@@ -369,7 +390,18 @@ class _DialInChartStackState extends State<DialInChartStack> {
                 child: Column(
                   children: [
                     _strip(colors, _headH),
-                    for (final m in layout.metrics) ...[
+                    for (final (i, m) in layout.metrics.indexed) ...[
+                      if (i == layout.split)
+                        SizedBox(
+                          height: _splitH,
+                          child: Center(
+                            child: Divider(
+                              key: const ValueKey('dial-in-split'),
+                              height: 1,
+                              color: colors.divider,
+                            ),
+                          ),
+                        ),
                       SizedBox(
                         height: _titleH,
                         child: _Title(
@@ -400,7 +432,7 @@ class _DialInChartStackState extends State<DialInChartStack> {
     alignment: Alignment.centerLeft,
     child: Container(
       width: _labelW,
-      height: _chartH,
+      height: _chartH(m),
       color: colors.card,
       child: Stack(
         children: [
@@ -474,8 +506,8 @@ class _Title extends StatelessWidget {
   }
 }
 
-// Day groups, alternating lightly, and the columns where something was
-// changed, tinted in the warning color — over the whole height.
+// Days split by thin lines; the columns where something was changed get a
+// light tint — over the whole height.
 class _BackPainter extends CustomPainter {
   _BackPainter(this.layout, this.colors);
 
@@ -484,32 +516,27 @@ class _BackPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final day = Paint()..color = colors.textPrimary.withValues(alpha: 0.035);
-    for (var j = 0; j < layout.days.length; j++) {
-      if (j.isEven) continue;
-      final d = layout.days[j];
-      canvas.drawRect(
-        Rect.fromLTRB(
-          layout.left(d.first),
-          0,
-          layout.left(d.last + 1),
-          size.height - _xH,
-        ),
-        day,
-      );
-    }
-    final tint = Paint()..color = colors.sensorUp.withValues(alpha: 0.06);
+    final bottom = size.height - _xH;
+    final tint = Paint()..color = colors.textPrimary.withValues(alpha: 0.06);
     for (var i = 0; i < layout.count; i++) {
       if (!layout.changed(i)) continue;
-      canvas.drawRect(
-        Rect.fromLTRB(
+      canvas.drawRRect(
+        RRect.fromLTRBR(
           layout.left(i) + 2,
           _dateH,
           layout.left(i + 1) - 2,
-          size.height - _xH,
+          bottom,
+          const Radius.circular(6),
         ),
         tint,
       );
+    }
+    final line = Paint()
+      ..color = colors.divider
+      ..strokeWidth = 1;
+    for (final d in layout.days.skip(1)) {
+      final x = layout.left(d.first);
+      canvas.drawLine(Offset(x, 0), Offset(x, bottom), line);
     }
   }
 
@@ -560,20 +587,12 @@ class _HeadPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final style = TextStyle(color: colors.textSecondary, fontSize: 10);
-    final line = Paint()
-      ..color = colors.divider
-      ..strokeWidth = 1;
     for (final d in layout.days) {
       final l = layout.left(d.first), r = layout.left(d.last + 1);
       final w = r - l - 4;
       var tp = _text(dialInDayLabel(d.day, d.roastAge), style);
       if (tp.width > w) tp = _text(_dayText(d.day), style, maxWidth: w);
       tp.paint(canvas, Offset(l + (r - l - tp.width) / 2, 1));
-      canvas.drawLine(
-        Offset(l + 3, _dateH - 2),
-        Offset(r - 3, _dateH - 2),
-        line,
-      );
     }
     for (var i = 0; i < layout.count; i++) {
       final c = layout.series.changes[i];
