@@ -8,7 +8,7 @@ import '../../theme/app_theme.dart';
 import 'dial_in_screen.dart';
 
 /// The coffee's dial-ins, one row per profile (newest shot first), under
-/// the bags on the coffee screen. Nothing without shots.
+/// the bags on the coffee screen, without a tile. Nothing without shots.
 class DialInCoffeeCard extends StatefulWidget {
   const DialInCoffeeCard({
     super.key,
@@ -43,19 +43,15 @@ class _DialInCoffeeCardState extends State<DialInCoffeeCard> {
       builder: (context, snap) {
         final all = snap.data ?? const <DialInSeries>[];
         if (all.isEmpty) return const SizedBox.shrink();
-        return Container(
+        // No tile of its own: a plain section on the page background.
+        return Padding(
           key: const ValueKey('dial-in-card'),
-          margin: const EdgeInsets.only(top: 8),
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(AppRadii.tile),
-          ),
+          padding: const EdgeInsets.only(top: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                 child: Text(
                   'Dial-in',
                   style: TextStyle(

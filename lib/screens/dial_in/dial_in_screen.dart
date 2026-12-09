@@ -89,22 +89,36 @@ class _DialInScreenState extends State<DialInScreen> {
               AppSpacing.tileOuterMargin * 3,
             ),
             children: [
+              // One tile for everything: head, charts and the chosen shot.
               _Card(
-                child: _Head(name: widget.coffeeName, series: series),
-              ),
-              const SizedBox(height: 8),
-              _Card(
-                padding: const EdgeInsets.fromLTRB(8, 14, 12, 12),
-                child: DialInChartStack(
-                  series: series,
-                  selected: sel,
-                  onSelect: (i) =>
-                      setState(() => _selectedId = series.shots[i].shot.id),
+                padding: const EdgeInsets.fromLTRB(8, 16, 12, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: _Head(name: widget.coffeeName, series: series),
+                    ),
+                    const SizedBox(height: 16),
+                    DialInChartStack(
+                      series: series,
+                      selected: sel,
+                      onSelect: (i) =>
+                          setState(() => _selectedId = series.shots[i].shot.id),
+                    ),
+                    const SizedBox(height: 12),
+                    Divider(
+                      height: 1,
+                      indent: 8,
+                      endIndent: 4,
+                      color: context.colors.divider,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 16, 4, 0),
+                      child: DialInShotCard(series: series, index: sel),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              _Card(
-                child: DialInShotCard(series: series, index: sel),
               ),
             ],
           );
