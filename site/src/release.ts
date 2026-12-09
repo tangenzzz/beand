@@ -25,5 +25,8 @@ async function latest(): Promise<{ version: string; url: string }> {
 
 export const release = await latest();
 
+// App Store listing (iPhone and iPad).
+export const APP_STORE_URL = 'https://apps.apple.com/app/id6830374812';
+
 // Public TestFlight beta for iPhone and iPad.
 export const TESTFLIGHT_URL = 'https://testflight.apple.com/join/4u4C1wfx';

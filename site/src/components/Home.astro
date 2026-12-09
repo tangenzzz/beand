@@ -6,7 +6,7 @@ import ShotHistory from './ShotHistory.astro';
 import CoffeeDesk from './CoffeeDesk.astro';
 import Points from './Points.astro';
 import { home as c } from '../i18n/home';
-import { release, TESTFLIGHT_URL } from '../release';
+import { release, APP_STORE_URL, TESTFLIGHT_URL } from '../release';
 ---
 <Base lang="en" route="home">
   <section class="hero wrap">
@@ -15,10 +15,10 @@ import { release, TESTFLIGHT_URL } from '../release';
     <p class="note">{c.hero.note}</p>
     <div class="download">
       <div class="actions">
-        <a class="btn" href={TESTFLIGHT_URL} rel="noopener">Join the iOS beta on TestFlight</a>
+        <a class="btn" href={APP_STORE_URL} rel="noopener">iPhone and iPad on the App Store</a>
         <a class="btn" href={release.url} rel="noopener">Android APK on GitHub</a>
       </div>
-      <p>Google Play and App Store coming soon. Latest release {release.version}</p>
+      <p>Google Play coming soon. Beta on <a class="inline" href={TESTFLIGHT_URL} rel="noopener">TestFlight</a>. Latest release {release.version}</p>
     </div>
   </section>
 
@@ -68,6 +68,7 @@ import { release, TESTFLIGHT_URL } from '../release';
   .download a.btn { display: inline-block; padding: 0.65rem 1.35rem; border: 1.5px solid var(--accent); border-radius: 999px; color: var(--accent); font-size: 1.1rem; font-weight: 500; box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 35%, transparent); transition: box-shadow 0.2s, background 0.2s; }
   .download a.btn:hover { text-decoration: none; background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent); }
   .download p { margin: 0.5rem 0 0; color: var(--text-muted); font-size: 0.95rem; }
+  .download p a.inline { font-size: inherit; font-weight: inherit; letter-spacing: inherit; }
   @media (max-width: 900px) { .hero { padding-top: 3.5rem; } }
 
   /* Machine section: phone left, text right */
