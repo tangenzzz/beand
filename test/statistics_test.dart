@@ -263,6 +263,24 @@ void main() {
     });
   });
 
+  test('load leaves deleted shots out', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    Future<int> shot({DateTime? deletedAt}) => db
+        .into(db.shots)
+        .insert(
+          ShotsCompanion.insert(
+            timestamp: now,
+            doseGrams: Value(deletedAt == null ? 18 : 20),
+            deletedAt: Value(deletedAt),
+          ),
+        );
+    await shot();
+    await shot(deletedAt: now);
+    final data = await StatisticsData.load(db);
+    expect([for (final s in data.shots) s.dose], [18]);
+  });
+
   test('load reads readings aggregates from the database', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
