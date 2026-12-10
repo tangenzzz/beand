@@ -29,8 +29,10 @@ String _dayText(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 String dialInDayLabel(DateTime day, int? roastAge) =>
     roastAge == null ? _dayText(day) : '${_dayText(day)} · +$roastAge d';
 
-/// The entry's name: the profile, or "No profile · Pour Over" for the shots
-/// of one machine brewed without a profile.
+/// The entry's name in the Dial-in head: the profile, or "No profile ·
+/// Pour Over" for the shots of one machine brewed without a profile. (On
+/// the coffee screen the row's machine badge says which, so it's just "No
+/// profile" there.)
 String dialInTitle(DialInSeries s) {
   if (!s.noProfile) return s.profileName;
   final known = ShotMachine.values.where((m) => m.key == s.machine);

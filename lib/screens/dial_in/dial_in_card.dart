@@ -105,7 +105,7 @@ class _DialInCoffeeCardState extends State<DialInCoffeeCard> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  dialInTitle(all[i]),
+                                  all[i].profileName,
                                   style: TextStyle(
                                     color: colors.textPrimary,
                                     fontSize: 15,
