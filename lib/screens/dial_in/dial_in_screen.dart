@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -195,9 +196,9 @@ class _DialInScreenState extends State<DialInScreen> {
               // The chosen shot floats over the bottom and stays while the
               // page scrolls; a swipe down or a tap on the handle folds it.
               Positioned(
-                left: 8,
-                right: 8,
-                bottom: 8 + safe,
+                left: 6,
+                right: 6,
+                bottom: 12 + safe,
                 child: KeyedSubtree(
                   key: _panelKey,
                   child: DialInShotCard(
@@ -1155,152 +1156,146 @@ class DialInShotCard extends StatelessWidget {
         : null;
     final body = TextStyle(color: colors.textSecondary, fontSize: 13);
     final warn = body.copyWith(color: colors.sensorUp, height: 1.35);
-    final surface = Color.alphaBlend(
-      colors.textPrimary.withValues(alpha: 0.06),
-      colors.card,
-    );
     return GestureDetector(
       onVerticalDragEnd: (d) {
         final v = d.primaryVelocity ?? 0;
         if (v > 150 && !folded) onFold?.call(true);
         if (v < -150 && folded) onFold?.call(false);
       },
-      child: Container(
-        key: const ValueKey('dial-in-shot-panel'),
-        decoration: BoxDecoration(
-          color: surface.withValues(alpha: 0.96),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.divider),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.4),
-              blurRadius: 24,
-              offset: const Offset(0, -6),
-            ),
-          ],
-        ),
-        child: AnimatedSize(
-          duration: const Duration(milliseconds: 180),
-          alignment: Alignment.bottomCenter,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Handle: tap to fold or open.
-              Semantics(
-                button: true,
-                label: folded ? 'Show shot details' : 'Hide shot details',
-                child: InkWell(
-                  key: const ValueKey('dial-in-shot-handle'),
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(16),
-                  ),
-                  onTap: () => onFold?.call(!folded),
-                  child: SizedBox(
-                    height: 16,
-                    child: Center(
-                      child: Container(
-                        width: 32,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: colors.textTertiary.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(2),
+      // Glass: the tile color, see-through, the charts blurred behind it —
+      // no border, no shadow, so it sits in the page instead of on it.
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            key: const ValueKey('dial-in-shot-panel'),
+            color: colors.card.withValues(alpha: 0.72),
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 180),
+              alignment: Alignment.bottomCenter,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Handle: tap to fold or open.
+                  Semantics(
+                    button: true,
+                    label: folded ? 'Show shot details' : 'Hide shot details',
+                    child: InkWell(
+                      key: const ValueKey('dial-in-shot-handle'),
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(18),
+                      ),
+                      onTap: () => onFold?.call(!folded),
+                      child: SizedBox(
+                        height: 16,
+                        child: Center(
+                          child: Container(
+                            width: 32,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: colors.textTertiary.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(14, 0, 4, folded ? 4 : 0),
-                child: Row(
-                  children: [
-                    Text(
-                      'Shot ${index + 1}',
-                      style: TextStyle(
-                        color: colors.textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        sub,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: colors.textTertiary,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.accent,
-                        minimumSize: const Size(0, 44),
-                        padding: const EdgeInsets.only(left: 10, right: 6),
-                      ),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ShotDetailScreen(shotId: s.shot.id),
-                        ),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('Open shot'),
-                          Icon(Icons.chevron_right, size: 18),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (!folded)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (prev == null)
-                        Text('Starting point', style: body)
-                      else if (changes.isEmpty)
-                        Text('No changes', style: body)
-                      else
-                        Wrap(
-                          children: [
-                            for (final (i, c) in changes.indexed) ...[
-                              if (i > 0) Text(' · ', style: warn),
-                              Text(switch (c) {
-                                SettingChange() => c.text,
-                                BagChange() => 'New bag',
-                              }, style: warn),
-                            ],
-                          ],
-                        ),
-                      if (effect != null && effect.isNotEmpty) ...[
-                        const SizedBox(height: 4),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(14, 0, 4, folded ? 4 : 0),
+                    child: Row(
+                      children: [
                         Text(
-                          effect,
-                          key: const ValueKey('dial-in-effect'),
+                          'Shot ${index + 1}',
                           style: TextStyle(
                             color: colors.textPrimary,
-                            fontSize: 13,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            sub,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: colors.textTertiary,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.accent,
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.only(left: 10, right: 6),
+                          ),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  ShotDetailScreen(shotId: s.shot.id),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('Open shot'),
+                              Icon(Icons.chevron_right, size: 18),
+                            ],
                           ),
                         ),
                       ],
-                      if (note != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          note,
-                          style: body.copyWith(fontSize: 12, height: 1.4),
-                        ),
-                      ],
-                    ],
+                    ),
                   ),
-                ),
-            ],
+                  if (!folded)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (prev == null)
+                            Text('Starting point', style: body)
+                          else if (changes.isEmpty)
+                            Text('No changes', style: body)
+                          else
+                            Wrap(
+                              children: [
+                                for (final (i, c) in changes.indexed) ...[
+                                  if (i > 0) Text(' · ', style: warn),
+                                  Text(switch (c) {
+                                    SettingChange() => c.text,
+                                    BagChange() => 'New bag',
+                                  }, style: warn),
+                                ],
+                              ],
+                            ),
+                          if (effect != null && effect.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              effect,
+                              key: const ValueKey('dial-in-effect'),
+                              style: TextStyle(
+                                color: colors.textPrimary,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                          if (note != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              note,
+                              style: body.copyWith(fontSize: 12, height: 1.4),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
