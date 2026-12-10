@@ -291,7 +291,7 @@ void main() {
       expect(find.text('Grind 11 → 10'), findsOneWidget);
       expect(find.text('Temperature 93 → 94 °C'), findsOneWidget);
       expect(find.textContaining('Several settings changed'), findsOneWidget);
-      expect(find.text('Match +20 · Shot time +3 s'), findsOneWidget);
+      expect(find.text('Rating +20 · Shot time +3 s'), findsOneWidget);
       expect(find.byKey(const ValueKey('dial-in-chart-ey')), findsNothing);
 
       final columns = find.byKey(const ValueKey('dial-in-columns'));
@@ -325,7 +325,7 @@ void main() {
       await pick(2);
       expect(find.text('No changes'), findsOneWidget);
       expect(find.textContaining('Same settings repeated'), findsOneWidget);
-      expect(find.text('Match ±0 · Shot time −1 s'), findsOneWidget);
+      expect(find.text('Rating ±0 · Shot time −1 s'), findsOneWidget);
 
       // The floating panel folds to its first line and opens again.
       final handle = find.byKey(const ValueKey('dial-in-shot-handle'));

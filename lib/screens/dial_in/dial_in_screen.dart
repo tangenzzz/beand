@@ -378,7 +378,7 @@ const _panelPad = 4.0;
 /// Space between the settings field and the results field.
 const _panelGap = 14.0;
 
-/// Plot height: Match large, settings low, other results in between.
+/// Plot height: Rating large, settings low, other results in between.
 double _plotH(DialInMetric m) => m == DialInMetric.match
     ? 110
     : m.isSetting
@@ -972,7 +972,7 @@ class DialInShotCard extends StatelessWidget {
     final match = s[DialInMetric.match];
     final sub = [
       dialInDayLabel(s.day, s.roastAge),
-      if (match != null) 'Match ${match.round()}',
+      if (match != null) 'Rating ${match.round()}',
     ].join(' · ');
     final effect = prev == null ? null : dialInEffect(prev, s);
     final note = prev == null
@@ -1139,7 +1139,7 @@ class DialInShotCard extends StatelessWidget {
   }
 }
 
-/// "Match −3 · Shot time −1 s · EY +0.8 %": the results against the shot
+/// "Rating −3 · Shot time −1 s · EY +0.8 %": the results against the shot
 /// before, only those both shots have.
 String dialInEffect(DialInShot prev, DialInShot cur) {
   final parts = <String>[];

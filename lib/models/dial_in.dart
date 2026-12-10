@@ -16,7 +16,7 @@ enum DialInMetric {
   dose('Dose', unit: ' g', decimals: 1, short: 'Dose'),
   yieldG('Yield', unit: ' g', decimals: 1, short: 'Yield'),
   temperature('Temperature', unit: ' °C', decimals: 1, short: 'Temp'),
-  match('Match', isSetting: false, target: (80, 100)),
+  match('Rating', isSetting: false, target: (80, 100)),
   shotTime('Shot time', isSetting: false, unit: ' s'),
   ratio('Ratio', isSetting: false, decimals: 2),
   // No TDS reading is stored yet: the chart stays hidden until there is.
