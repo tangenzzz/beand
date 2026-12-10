@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../database/database.dart';
 import '../../models/dial_in.dart';
 import '../../services/dial_in_source.dart';
+import '../../services/profile_images.dart';
 import '../../theme/app_theme.dart';
 import '../history/shot_detail_screen.dart';
 
@@ -73,6 +76,25 @@ class _DialInScreenState extends State<DialInScreen> {
     });
   }
 
+  // Header photos: the profile image on the left, the newest bag photo on
+  // the right — whichever exist.
+  List<File> _photos(DialInSeries series) {
+    final last = series.shots.last.shot;
+    final profile =
+        last.profileImagePath ??
+        context.watch<ProfileImages?>()?.pathFor(
+          machine: last.machine,
+          profileName: last.profileName,
+        );
+    final bean = series.shots.reversed
+        .map((s) => s.bag?.photoPath)
+        .firstWhere((p) => p != null && p.isNotEmpty, orElse: () => null);
+    return [
+      for (final p in [profile, bean])
+        if (p != null && p.isNotEmpty && File(p).existsSync()) File(p),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -98,6 +120,7 @@ class _DialInScreenState extends State<DialInScreen> {
           var sel = series.shots.indexWhere((s) => s.shot.id == _selectedId);
           if (sel < 0) sel = series.shots.length - 1;
           _measurePanel();
+          final photos = _photos(series);
           return Stack(
             children: [
               ListView(
@@ -109,24 +132,48 @@ class _DialInScreenState extends State<DialInScreen> {
                 ),
                 children: [
                   Container(
-                    padding: const EdgeInsets.fromLTRB(8, 16, 12, 12),
+                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
                       color: colors.card,
                       borderRadius: BorderRadius.circular(AppRadii.tile),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    child: Stack(
                       children: [
+                        if (photos.isNotEmpty)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: 0,
+                            height: _heroH,
+                            child: _HeroBackground(photos: photos),
+                          ),
                         Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: _Head(name: widget.coffeeName, series: series),
-                        ),
-                        const SizedBox(height: 14),
-                        DialInChartStack(
-                          series: series,
-                          selected: sel,
-                          onSelect: (i) => setState(
-                            () => _selectedId = series.shots[i].shot.id,
+                          padding: EdgeInsets.fromLTRB(
+                            8,
+                            photos.isEmpty ? 16 : _heroTextTop,
+                            12,
+                            12,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(left: 8),
+                                child: _Head(
+                                  name: widget.coffeeName,
+                                  series: series,
+                                  onPhoto: photos.isNotEmpty,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              DialInChartStack(
+                                series: series,
+                                selected: sel,
+                                onSelect: (i) => setState(
+                                  () => _selectedId = series.shots[i].shot.id,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -158,24 +205,120 @@ class _DialInScreenState extends State<DialInScreen> {
   }
 }
 
-class _Head extends StatelessWidget {
-  const _Head({required this.name, required this.series});
+/// Height of the photo behind the head; it reaches into the change bar.
+const _heroH = 230.0;
 
-  final String name;
-  final DialInSeries series;
+/// Where the head's text starts over a photo.
+const _heroTextTop = 120.0;
+
+/// Profile image and bag photo, blurred and toned down, the one on the left
+/// running into the one on the right; fades into the tile at the bottom like
+/// the photo on the coffee screen.
+class _HeroBackground extends StatelessWidget {
+  const _HeroBackground({required this.photos});
+
+  final List<File> photos;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    Widget photo(File f) => Image.file(
+      f,
+      fit: BoxFit.cover,
+      cacheWidth: 400,
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+    Widget masked(File f, {required bool left}) => ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) => LinearGradient(
+        begin: left ? Alignment.centerLeft : Alignment.centerRight,
+        end: left ? Alignment.centerRight : Alignment.centerLeft,
+        stops: const [0.35, 1],
+        colors: const [Colors.white, Colors.transparent],
+      ).createShader(r),
+      child: photo(f),
+    );
+    return IgnorePointer(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRect(
+            child: ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: Transform.scale(
+                scale: 1.25,
+                child: photos.length == 1
+                    ? photo(photos.single)
+                    : LayoutBuilder(
+                        // Each photo takes 70 % of the width; they overlap
+                        // in the middle where both fade.
+                        builder: (context, box) => Stack(
+                          children: [
+                            Positioned(
+                              left: 0,
+                              top: 0,
+                              bottom: 0,
+                              width: box.maxWidth * 0.7,
+                              child: masked(photos[0], left: true),
+                            ),
+                            Positioned(
+                              right: 0,
+                              top: 0,
+                              bottom: 0,
+                              width: box.maxWidth * 0.7,
+                              child: masked(photos[1], left: false),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0, 0.45, 1],
+                colors: [
+                  colors.card.withValues(alpha: 0.3),
+                  colors.card.withValues(alpha: 0.65),
+                  colors.card,
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Head extends StatelessWidget {
+  const _Head({required this.name, required this.series, this.onPhoto = false});
+
+  final String name;
+  final DialInSeries series;
+
+  /// Over a photo: a light shadow keeps the text readable.
+  final bool onPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final shadow = onPhoto
+        ? const [Shadow(color: Colors.black54, blurRadius: 8)]
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           series.profileName.toUpperCase(),
           style: TextStyle(
-            color: colors.textTertiary,
+            color: onPhoto ? colors.textSecondary : colors.textTertiary,
             fontSize: 11,
             letterSpacing: 0.6,
+            shadows: shadow,
           ),
         ),
         const SizedBox(height: 3),
@@ -186,6 +329,7 @@ class _Head extends StatelessWidget {
             fontSize: 20,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.2,
+            shadows: shadow,
           ),
         ),
         const SizedBox(height: 3),
@@ -390,52 +534,58 @@ class _DialInChartStackState extends State<DialInChartStack> {
               Positioned.fill(
                 child: CustomPaint(painter: _FieldPainter(layout, colors)),
               ),
-              SingleChildScrollView(
-                controller: _scroll,
-                scrollDirection: Axis.horizontal,
+              // Clipped at the labels, so nothing has to cover the shots
+              // scrolling past (and the header photo can fade out behind).
+              Padding(
                 padding: const EdgeInsets.only(left: _labelW),
-                child: GestureDetector(
-                  key: const ValueKey('dial-in-columns'),
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (d) =>
-                      widget.onSelect(layout.indexAt(d.localPosition.dx)),
-                  child: CustomPaint(
-                    painter: _BackPainter(layout, colors),
-                    foregroundPainter: _CursorPainter(layout, sel, colors),
-                    child: SizedBox(
-                      width: layout.width,
-                      height: layout.height,
-                      child: Stack(
-                        children: [
-                          CustomPaint(
-                            size: Size(layout.width, _changeH),
-                            painter: _HeadPainter(layout, colors),
-                          ),
-                          for (final m in layout.metrics)
-                            Positioned(
-                              left: 0,
-                              top: layout.tops[m],
-                              child: CustomPaint(
-                                key: ValueKey('dial-in-chart-${m.name}'),
-                                size: Size(layout.width, _chartH(m)),
-                                painter: DialInChartPainter(
-                                  layout: layout,
-                                  metric: m,
-                                  scale: scales[m]!,
-                                  selected: sel,
-                                  colors: colors,
+                child: ClipRect(
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    scrollDirection: Axis.horizontal,
+                    child: GestureDetector(
+                      key: const ValueKey('dial-in-columns'),
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: (d) =>
+                          widget.onSelect(layout.indexAt(d.localPosition.dx)),
+                      child: CustomPaint(
+                        painter: _BackPainter(layout, colors),
+                        foregroundPainter: _CursorPainter(layout, sel, colors),
+                        child: SizedBox(
+                          width: layout.width,
+                          height: layout.height,
+                          child: Stack(
+                            children: [
+                              CustomPaint(
+                                size: Size(layout.width, _changeH),
+                                painter: _HeadPainter(layout, colors),
+                              ),
+                              for (final m in layout.metrics)
+                                Positioned(
+                                  left: 0,
+                                  top: layout.tops[m],
+                                  child: CustomPaint(
+                                    key: ValueKey('dial-in-chart-${m.name}'),
+                                    size: Size(layout.width, _chartH(m)),
+                                    painter: DialInChartPainter(
+                                      layout: layout,
+                                      metric: m,
+                                      scale: scales[m]!,
+                                      selected: sel,
+                                      colors: colors,
+                                    ),
+                                  ),
+                                ),
+                              Positioned(
+                                left: 0,
+                                top: layout.plotsBottom,
+                                child: CustomPaint(
+                                  size: Size(layout.width, _xH),
+                                  painter: _XPainter(layout, sel, colors),
                                 ),
                               ),
-                            ),
-                          Positioned(
-                            left: 0,
-                            top: layout.plotsBottom,
-                            child: CustomPaint(
-                              size: Size(layout.width, _xH),
-                              painter: _XPainter(layout, sel, colors),
-                            ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -447,39 +597,36 @@ class _DialInChartStackState extends State<DialInChartStack> {
                 child: SizedBox(
                   width: _labelW,
                   height: layout.height,
-                  child: CustomPaint(
-                    painter: _FieldPainter(layout, colors, gutter: true),
-                    child: Stack(
-                      children: [
-                        for (final m in layout.metrics) ...[
-                          Positioned(
-                            left: 10,
-                            width: _labelW - 42,
-                            top: layout.tops[m],
-                            height: _chartH(m),
-                            child: _Label(
-                              metric: m,
-                              value: widget.series.shots[sel][m],
-                            ),
+                  child: Stack(
+                    children: [
+                      for (final m in layout.metrics) ...[
+                        Positioned(
+                          left: 10,
+                          width: _labelW - 42,
+                          top: layout.tops[m],
+                          height: _chartH(m),
+                          child: _Label(
+                            metric: m,
+                            value: widget.series.shots[sel][m],
                           ),
-                          for (final v in scales[m]!.grid)
-                            Positioned(
-                              right: 4,
-                              width: 30,
-                              top: layout.tops[m]! + scales[m]!.y(v) - 6,
-                              child: Text(
-                                m.format(v, withUnit: false),
-                                textAlign: TextAlign.right,
-                                maxLines: 1,
-                                style: TextStyle(
-                                  color: colors.textTertiary,
-                                  fontSize: 9,
-                                ),
+                        ),
+                        for (final v in scales[m]!.grid)
+                          Positioned(
+                            right: 4,
+                            width: 30,
+                            top: layout.tops[m]! + scales[m]!.y(v) - 6,
+                            child: Text(
+                              m.format(v, withUnit: false),
+                              textAlign: TextAlign.right,
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: colors.textTertiary,
+                                fontSize: 9,
                               ),
                             ),
-                        ],
+                          ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -528,29 +675,20 @@ class _Label extends StatelessWidget {
   }
 }
 
-// The settings field and the results field: a little darker than the tile.
-// With [gutter] only the fixed left part, over the tile color, so the shots
-// scroll under it.
+// The settings field and the results field: a little darker than the tile,
+// over the full width (behind the labels too).
 class _FieldPainter extends CustomPainter {
-  _FieldPainter(this.layout, this.colors, {this.gutter = false});
+  _FieldPainter(this.layout, this.colors);
 
   final DialInLayout layout;
   final AppColors colors;
-  final bool gutter;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (gutter) {
-      canvas
-        ..clipRect(Offset.zero & size)
-        ..drawRect(Offset.zero & size, Paint()..color = colors.card);
-    }
     final field = Paint()..color = _fieldColor(colors);
-    // In the gutter the right corners belong to the scrolling part.
-    final right = gutter ? size.width + 20 : size.width;
     for (final (top, bottom) in layout.fields) {
       canvas.drawRRect(
-        RRect.fromLTRBR(0, top, right, bottom, const Radius.circular(12)),
+        RRect.fromLTRBR(0, top, size.width, bottom, const Radius.circular(12)),
         field,
       );
     }
