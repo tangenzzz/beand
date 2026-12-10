@@ -28,7 +28,7 @@ Future<List<DialInSeries>> loadDialIns(AppDatabase db, String coffee) async {
   final rows = await db
       .customSelect(
         'SELECT $columns FROM shots '
-        'WHERE deleted_at IS NULL AND machine != \'pourover\' '
+        'WHERE deleted_at IS NULL '
         'AND bean_id IN (${List.filled(ids.length, '?').join(',')})',
         variables: [for (final id in ids) Variable.withInt(id)],
         readsFrom: {db.shots},
@@ -48,14 +48,13 @@ Stream<List<DialInSeries>> watchDialIns(AppDatabase db, String coffee) async* {
 }
 
 /// The dial-in [shot] belongs to: coffee key, profile key and coffee name;
-/// null for a shot outside any dial-in (Pour Over, no bean, no profile).
+/// null for a shot outside any dial-in (no bean).
 Future<({String coffee, String profile, String name})?> dialInOfShot(
   AppDatabase db,
   Shot shot,
 ) async {
-  if (!dialInMachine(shot.machine) || shot.beanId == null) return null;
+  if (shot.beanId == null) return null;
   final profile = dialInProfileKey(shot);
-  if (profile == null) return null;
   final bag = await (db.select(
     db.beans,
   )..where((b) => b.id.equals(shot.beanId!))).getSingleOrNull();

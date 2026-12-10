@@ -227,7 +227,7 @@ void main() {
       expect(dialInDayLabel(days[1].day, days[1].roastAge), '9 Dec · +8 d');
     });
 
-    test('grouped per coffee and profile, Pour Over left out', () async {
+    test('grouped per coffee and profile, every machine', () async {
       final a = await bag();
       final a2 = await bag();
       final other = await bag(name: 'Guji');
@@ -240,13 +240,46 @@ void main() {
         at: day.add(const Duration(hours: 1)),
       );
       await shot(a.id, profile: 'Turbo', at: day);
-      await shot(a.id, machine: 'pourover', profile: '4:6');
+      await shot(
+        a.id,
+        machine: 'pourover',
+        profile: '4:6',
+        at: day.add(const Duration(minutes: 30)),
+      );
       await shot(other.id);
       final all = await loadDialIns(db, coffeeKey(a));
-      expect([for (final s in all) s.profileName], ['Slow Bloom 2', 'Turbo']);
+      expect(
+        [for (final s in all) s.profileName],
+        ['Slow Bloom 2', '4:6', 'Turbo'],
+      );
       expect(all.first.shots, hasLength(2));
       expect(all.first.changes[1], const [BagChange()]);
     });
+  });
+
+  test('without a profile: one entry per machine', () async {
+    final b = await bag();
+    await shot(b.id, machine: 'pourover', profile: null, at: day);
+    await shot(
+      b.id,
+      machine: 'pourover',
+      profile: '',
+      at: day.add(const Duration(minutes: 5)),
+    );
+    await shot(
+      b.id,
+      machine: 'espresso',
+      profile: null,
+      at: day.add(const Duration(minutes: 10)),
+    );
+    final all = await loadDialIns(db, coffeeKey(b));
+    expect(
+      [for (final s in all) dialInTitle(s)],
+      ['No profile · Espresso', 'No profile · Pour Over'],
+    );
+    expect(all.last.shots, hasLength(2));
+    final link = await dialInOfShot(db, all.last.shots.first.shot);
+    expect(link?.profile, all.last.profileKey);
   });
 
   group('screen', () {

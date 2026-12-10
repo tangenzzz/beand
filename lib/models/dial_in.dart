@@ -70,16 +70,19 @@ double? matchScore(Shot shot) {
 }
 
 /// Which profile a shot belongs to: the Meticulous profile ID (stays the
-/// same after a rename), else the profile name. Null without either.
-String? dialInProfileKey(Shot shot) {
+/// same after a rename), else the profile name. Shots brewed without a
+/// profile share one entry per machine.
+String dialInProfileKey(Shot shot) {
   if (shot.machine == 'meticulous') {
     final id = _profileMap(shot)?['id']?.toString();
     if (id != null && id.isNotEmpty) return 'meticulous:id:$id';
   }
   final name = shot.profileName?.trim();
-  if (name == null || name.isEmpty) return null;
+  if (name == null || name.isEmpty) return '${shot.machine}:$_noProfile';
   return '${shot.machine}:name:${name.toLowerCase()}';
 }
+
+const _noProfile = 'none';
 
 Map<String, dynamic>? _profileMap(Shot shot) {
   final raw = shot.profileJson;
@@ -91,9 +94,6 @@ Map<String, dynamic>? _profileMap(Shot shot) {
     return null;
   }
 }
-
-/// Shots taken into a dial-in: espresso machines, not Pour Over.
-bool dialInMachine(String machine) => machine != 'pourover';
 
 /// One shot with the values the charts need.
 class DialInShot {
@@ -267,13 +267,24 @@ class DialInSeries {
     final name = sorted.reversed
         .map((s) => s.profileName?.trim())
         .firstWhere((n) => n != null && n.isNotEmpty, orElse: () => null);
-    return DialInSeries._(profileKey, name ?? 'Profile', list);
+    return DialInSeries._(
+      profileKey,
+      profileKey.endsWith(':$_noProfile') ? 'No profile' : name ?? 'Profile',
+      list,
+    );
   }
 
   final String profileKey;
 
-  /// The name of the newest shot's profile.
+  /// The name of the newest shot's profile; "No profile" for the shots
+  /// brewed without one.
   final String profileName;
+
+  /// Brewed without a profile (one such entry per machine).
+  bool get noProfile => profileKey.endsWith(':$_noProfile');
+
+  /// The machine key of the newest shot.
+  String get machine => shots.last.shot.machine;
   final List<DialInShot> shots;
 
   /// Per shot, what changed against the one before (empty for the first).
@@ -320,10 +331,11 @@ List<DialInSeries> dialInsOf(Iterable<Shot> shots, Iterable<Bean> bags) {
   final byId = {for (final b in bags) b.id: b};
   final groups = <String, List<Shot>>{};
   for (final s in shots) {
-    if (s.deletedAt != null || !dialInMachine(s.machine)) continue;
+    // Every machine counts — Espresso, GaggiMate, Pour Over and any that
+    // comes later.
+    if (s.deletedAt != null) continue;
     if (!byId.containsKey(s.beanId)) continue;
     final key = dialInProfileKey(s);
-    if (key == null) continue;
     groups.putIfAbsent(key, () => []).add(s);
   }
   final out = [

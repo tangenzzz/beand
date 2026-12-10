@@ -10,6 +10,7 @@ import '../../models/dial_in.dart';
 import '../../services/dial_in_source.dart';
 import '../../services/profile_images.dart';
 import '../../theme/app_theme.dart';
+import '../history/history_logic.dart';
 import '../history/shot_detail_screen.dart';
 
 // Dial-in: per coffee and profile, which settings were changed from shot to
@@ -27,6 +28,15 @@ String _dayText(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 /// "9 Dec · +9 d", or the date alone without a roast date.
 String dialInDayLabel(DateTime day, int? roastAge) =>
     roastAge == null ? _dayText(day) : '${_dayText(day)} · +$roastAge d';
+
+/// The entry's name: the profile, or "No profile · Pour Over" for the shots
+/// of one machine brewed without a profile.
+String dialInTitle(DialInSeries s) {
+  if (!s.noProfile) return s.profileName;
+  final known = ShotMachine.values.where((m) => m.key == s.machine);
+  final machine = known.isEmpty ? s.machine : known.first.label;
+  return '${s.profileName} · $machine';
+}
 
 class DialInScreen extends StatefulWidget {
   const DialInScreen({
@@ -318,7 +328,7 @@ class _Head extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          series.profileName.toUpperCase(),
+          dialInTitle(series).toUpperCase(),
           style: TextStyle(
             color: colors.accent,
             fontSize: 11,
