@@ -8,6 +8,7 @@ import 'package:beand/services/ai/ai_settings.dart';
 import 'package:beand/services/app_settings.dart';
 import 'package:beand/services/dial_in_source.dart';
 import 'package:beand/theme/app_theme.dart';
+import 'package:beand/widgets/machine_badge.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -540,6 +541,14 @@ void main() {
       final bloom = tester.getTopLeft(find.text('Slow Bloom'));
       expect(turbo.dy, lessThan(bloom.dy), reason: 'newest first');
       expect(find.text('1 shot'), findsNWidgets(2));
+      // Each row starts with its machine's badge.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('dial-in-card')),
+          matching: find.byType(MachineBadge),
+        ),
+        findsNWidgets(2),
+      );
 
       await tester.tap(find.text('Turbo'));
       await settle(tester);

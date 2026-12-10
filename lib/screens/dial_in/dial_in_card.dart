@@ -5,6 +5,8 @@ import '../../database/database.dart';
 import '../../models/dial_in.dart';
 import '../../services/dial_in_source.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/machine_badge.dart';
+import '../history/history_logic.dart';
 import 'dial_in_screen.dart';
 
 /// The coffee's dial-ins, one row per profile (newest shot first), under
@@ -86,6 +88,18 @@ class _DialInCoffeeCardState extends State<DialInCoffeeCard> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
                       child: Row(
                         children: [
+                          // Which machine: the badge from the History.
+                          Builder(
+                            builder: (context) {
+                              final m = ShotMachine.fromKey(all[i].machine);
+                              return MachineBadge(
+                                glyph: m.glyph,
+                                color: m.color,
+                                size: 20,
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
