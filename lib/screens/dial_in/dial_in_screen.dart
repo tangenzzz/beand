@@ -7,12 +7,12 @@ import '../../database/database.dart';
 import '../../models/dial_in.dart';
 import '../../services/dial_in_source.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/app_button.dart';
 import '../history/shot_detail_screen.dart';
 
 // Dial-in: per coffee and profile, which settings were changed from shot to
 // shot and what that did. A stack of charts over the shots (one column each,
-// in brew order), and a card for the chosen shot.
+// in brew order) — settings in one field, results in another — and the
+// chosen shot floating over the bottom of the page.
 
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
@@ -52,15 +52,31 @@ class _DialInScreenState extends State<DialInScreen> {
   );
   int? _selectedId;
 
+  // The floating shot panel: folded to its first line, and how tall it is
+  // (the list leaves that much room at its end, so nothing stays hidden).
+  bool _folded = false;
+  final _panelKey = GlobalKey();
+  double _panelH = 160;
+
   @override
   void initState() {
     super.initState();
     _selectedId = widget.shotId;
   }
 
+  void _measurePanel() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _panelKey.currentContext?.findRenderObject() as RenderBox?;
+      if (!mounted || box == null || !box.hasSize) return;
+      final h = box.size.height;
+      if ((h - _panelH).abs() > 0.5) setState(() => _panelH = h);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final safe = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       appBar: AppBar(titleSpacing: 0, title: const Text('Dial-in')),
       body: StreamBuilder<List<DialInSeries>>(
@@ -81,43 +97,57 @@ class _DialInScreenState extends State<DialInScreen> {
           }
           var sel = series.shots.indexWhere((s) => s.shot.id == _selectedId);
           if (sel < 0) sel = series.shots.length - 1;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.tileOuterMargin,
-              0,
-              AppSpacing.tileOuterMargin,
-              AppSpacing.tileOuterMargin * 3,
-            ),
+          _measurePanel();
+          return Stack(
             children: [
-              // One tile for everything: head, charts and the chosen shot.
-              _Card(
-                padding: const EdgeInsets.fromLTRB(8, 16, 12, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: _Head(name: widget.coffeeName, series: series),
+              ListView(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.tileOuterMargin,
+                  0,
+                  AppSpacing.tileOuterMargin,
+                  _panelH + 16 + safe,
+                ),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(8, 16, 12, 12),
+                    decoration: BoxDecoration(
+                      color: colors.card,
+                      borderRadius: BorderRadius.circular(AppRadii.tile),
                     ),
-                    const SizedBox(height: 16),
-                    DialInChartStack(
-                      series: series,
-                      selected: sel,
-                      onSelect: (i) =>
-                          setState(() => _selectedId = series.shots[i].shot.id),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: _Head(name: widget.coffeeName, series: series),
+                        ),
+                        const SizedBox(height: 14),
+                        DialInChartStack(
+                          series: series,
+                          selected: sel,
+                          onSelect: (i) => setState(
+                            () => _selectedId = series.shots[i].shot.id,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    Divider(
-                      height: 1,
-                      indent: 8,
-                      endIndent: 4,
-                      color: context.colors.divider,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 16, 4, 0),
-                      child: DialInShotCard(series: series, index: sel),
-                    ),
-                  ],
+                  ),
+                ],
+              ),
+              // The chosen shot floats over the bottom and stays while the
+              // page scrolls; a swipe down or a tap on the handle folds it.
+              Positioned(
+                left: 8,
+                right: 8,
+                bottom: 8 + safe,
+                child: KeyedSubtree(
+                  key: _panelKey,
+                  child: DialInShotCard(
+                    series: series,
+                    index: sel,
+                    folded: _folded,
+                    onFold: (f) => setState(() => _folded = f),
+                  ),
                 ),
               ),
             ],
@@ -126,23 +156,6 @@ class _DialInScreenState extends State<DialInScreen> {
       ),
     );
   }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child, this.padding});
-
-  final Widget child;
-  final EdgeInsets? padding;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: padding ?? const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: context.colors.card,
-      borderRadius: BorderRadius.circular(AppRadii.tile),
-    ),
-    child: child,
-  );
 }
 
 class _Head extends StatelessWidget {
@@ -158,14 +171,24 @@ class _Head extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '$name · ${series.profileName}',
+          series.profileName.toUpperCase(),
           style: TextStyle(
-            color: colors.textPrimary,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
+            color: colors.textTertiary,
+            fontSize: 11,
+            letterSpacing: 0.6,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 3),
+        Text(
+          name,
+          style: TextStyle(
+            color: colors.textPrimary,
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+          ),
+        ),
+        const SizedBox(height: 3),
         DialInStatusText(series: series, style: const TextStyle(fontSize: 13)),
       ],
     );
@@ -206,17 +229,18 @@ class DialInStatusText extends StatelessWidget {
 
 // ── Chart stack ──────────────────────────────────────────────────────────
 
-/// Width of the fixed y labels on the left.
-const _labelW = 36.0;
+/// Fixed part on the left: name and value of each chart, its y labels.
+const _labelW = 104.0;
 const _minCol = 36.0;
 const _changeH = 24.0;
-const _headH = _changeH;
-const _titleH = 24.0;
-const _plotTop = 8.0;
-const _xH = 20.0;
+const _plotTop = 10.0;
+const _xH = 22.0;
 
-/// Line between the settings and the results.
-const _splitH = 21.0;
+/// Room inside a field above the first and below the last chart.
+const _panelPad = 4.0;
+
+/// Space between the settings field and the results field.
+const _panelGap = 14.0;
 
 /// Plot height: Match large, settings low, other results in between.
 double _plotH(DialInMetric m) => m == DialInMetric.match
@@ -226,7 +250,11 @@ double _plotH(DialInMetric m) => m == DialInMetric.match
     : 48;
 double _chartH(DialInMetric m) => _plotTop + _plotH(m) + 8;
 
-/// Where the shots' columns lie: shared by every chart, so all line up.
+/// The fields' color: a little darker than the tile.
+Color _fieldColor(AppColors c) => Color.lerp(c.card, c.bg, 0.5)!;
+
+/// Where the shots' columns and the charts lie: shared by every layer, so
+/// all line up.
 class DialInLayout {
   DialInLayout(this.series, double viewport)
     : col = math.max(
@@ -234,27 +262,47 @@ class DialInLayout {
         series.shots.isEmpty ? _minCol : viewport / series.shots.length,
       ),
       metrics = series.metrics,
-      days = series.days;
+      days = series.days {
+    var y = _changeH;
+    for (final group in [
+      [
+        for (final m in metrics)
+          if (m.isSetting) m,
+      ],
+      [
+        for (final m in metrics)
+          if (!m.isSetting) m,
+      ],
+    ]) {
+      if (group.isEmpty) continue;
+      if (fields.isNotEmpty) y += _panelGap;
+      final start = y;
+      y += _panelPad;
+      for (final m in group) {
+        tops[m] = y;
+        y += _chartH(m);
+      }
+      y += _panelPad;
+      fields.add((start, y));
+    }
+    plotsBottom = y;
+  }
 
   final DialInSeries series;
   final double col;
   final List<DialInMetric> metrics;
   final List<DialInDay> days;
 
+  /// Top of each chart.
+  final tops = <DialInMetric, double>{};
+
+  /// The settings field and the results field, as top and bottom.
+  final fields = <(double, double)>[];
+  late final double plotsBottom;
+
   int get count => series.shots.length;
   double get width => col * count;
-
-  /// The first result after a setting: the line goes above it.
-  int? get split {
-    final i = metrics.indexWhere((m) => !m.isSetting);
-    return i > 0 ? i : null;
-  }
-
-  double get height =>
-      _headH +
-      metrics.fold(0.0, (h, m) => h + _titleH + _chartH(m)) +
-      (split == null ? 0 : _splitH) +
-      _xH;
+  double get height => plotsBottom + _xH;
   double x(int i) => col * (i + 0.5);
   double left(int i) => col * i;
   bool changed(int i) => series.changes[i].isNotEmpty;
@@ -338,6 +386,10 @@ class _DialInChartStackState extends State<DialInChartStack> {
           height: layout.height,
           child: Stack(
             children: [
+              // The two fields, over the full width (they don't scroll).
+              Positioned.fill(
+                child: CustomPaint(painter: _FieldPainter(layout, colors)),
+              ),
               SingleChildScrollView(
                 controller: _scroll,
                 scrollDirection: Axis.horizontal,
@@ -352,31 +404,36 @@ class _DialInChartStackState extends State<DialInChartStack> {
                     foregroundPainter: _CursorPainter(layout, sel, colors),
                     child: SizedBox(
                       width: layout.width,
-                      child: Column(
+                      height: layout.height,
+                      child: Stack(
                         children: [
                           CustomPaint(
-                            size: Size(layout.width, _headH),
+                            size: Size(layout.width, _changeH),
                             painter: _HeadPainter(layout, colors),
                           ),
-                          for (final (i, m) in layout.metrics.indexed) ...[
-                            if (i == layout.split)
-                              const SizedBox(height: _splitH),
-                            const SizedBox(height: _titleH),
-                            CustomPaint(
-                              key: ValueKey('dial-in-chart-${m.name}'),
-                              size: Size(layout.width, _chartH(m)),
-                              painter: DialInChartPainter(
-                                layout: layout,
-                                metric: m,
-                                scale: scales[m]!,
-                                selected: sel,
-                                colors: colors,
+                          for (final m in layout.metrics)
+                            Positioned(
+                              left: 0,
+                              top: layout.tops[m],
+                              child: CustomPaint(
+                                key: ValueKey('dial-in-chart-${m.name}'),
+                                size: Size(layout.width, _chartH(m)),
+                                painter: DialInChartPainter(
+                                  layout: layout,
+                                  metric: m,
+                                  scale: scales[m]!,
+                                  selected: sel,
+                                  colors: colors,
+                                ),
                               ),
                             ),
-                          ],
-                          CustomPaint(
-                            size: Size(layout.width, _xH),
-                            painter: _XPainter(layout, sel, colors),
+                          Positioned(
+                            left: 0,
+                            top: layout.plotsBottom,
+                            child: CustomPaint(
+                              size: Size(layout.width, _xH),
+                              painter: _XPainter(layout, sel, colors),
+                            ),
                           ),
                         ],
                       ),
@@ -384,35 +441,46 @@ class _DialInChartStackState extends State<DialInChartStack> {
                   ),
                 ),
               ),
-              // Titles and y labels stay in place while the shots scroll.
+              // Names, values and y labels stay in place while the shots
+              // scroll.
               IgnorePointer(
-                child: Column(
-                  children: [
-                    _strip(colors, _headH),
-                    for (final (i, m) in layout.metrics.indexed) ...[
-                      if (i == layout.split)
-                        SizedBox(
-                          height: _splitH,
-                          child: Center(
-                            child: Divider(
-                              key: const ValueKey('dial-in-split'),
-                              height: 1,
-                              color: colors.divider,
+                child: SizedBox(
+                  width: _labelW,
+                  height: layout.height,
+                  child: CustomPaint(
+                    painter: _FieldPainter(layout, colors, gutter: true),
+                    child: Stack(
+                      children: [
+                        for (final m in layout.metrics) ...[
+                          Positioned(
+                            left: 10,
+                            width: _labelW - 42,
+                            top: layout.tops[m],
+                            height: _chartH(m),
+                            child: _Label(
+                              metric: m,
+                              value: widget.series.shots[sel][m],
                             ),
                           ),
-                        ),
-                      SizedBox(
-                        height: _titleH,
-                        child: _Title(
-                          metric: m,
-                          series: widget.series,
-                          selected: sel,
-                        ),
-                      ),
-                      _yLabels(colors, scales[m]!, m),
-                    ],
-                    _strip(colors, _xH),
-                  ],
+                          for (final v in scales[m]!.grid)
+                            Positioned(
+                              right: 4,
+                              width: 30,
+                              top: layout.tops[m]! + scales[m]!.y(v) - 6,
+                              child: Text(
+                                m.format(v, withUnit: false),
+                                textAlign: TextAlign.right,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: colors.textTertiary,
+                                  fontSize: 9,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -421,84 +489,80 @@ class _DialInChartStackState extends State<DialInChartStack> {
       },
     );
   }
-
-  Widget _strip(AppColors colors, double h) => Align(
-    alignment: Alignment.centerLeft,
-    child: Container(width: _labelW, height: h, color: colors.card),
-  );
-
-  Widget _yLabels(AppColors colors, DialInScale scale, DialInMetric m) => Align(
-    alignment: Alignment.centerLeft,
-    child: Container(
-      width: _labelW,
-      height: _chartH(m),
-      color: colors.card,
-      child: Stack(
-        children: [
-          for (final v in scale.grid)
-            Positioned(
-              left: 0,
-              right: 5,
-              top: scale.y(v) - 7,
-              child: Text(
-                m.format(v, withUnit: false),
-                textAlign: TextAlign.right,
-                maxLines: 1,
-                style: TextStyle(color: colors.textTertiary, fontSize: 9.5),
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
 }
 
-class _Title extends StatelessWidget {
-  const _Title({
-    required this.metric,
-    required this.series,
-    required this.selected,
-  });
+/// Name and the chosen shot's value of one chart, left of it.
+class _Label extends StatelessWidget {
+  const _Label({required this.metric, required this.value});
 
   final DialInMetric metric;
-  final DialInSeries series;
-  final int selected;
+  final double? value;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final v = series.shots[selected][metric];
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text(
-            metric.label,
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-            ),
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          metric.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: colors.textSecondary, fontSize: 10.5),
+        ),
+        const SizedBox(height: 1),
+        Text(
+          value == null ? '–' : metric.format(value!),
+          key: ValueKey('dial-in-value-${metric.name}'),
+          maxLines: 1,
+          style: TextStyle(
+            color: colors.textPrimary,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
-          const Spacer(),
-          Text(
-            v == null ? '–' : metric.format(v),
-            key: ValueKey('dial-in-value-${metric.name}'),
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontSize: 12,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
+// The settings field and the results field: a little darker than the tile.
+// With [gutter] only the fixed left part, over the tile color, so the shots
+// scroll under it.
+class _FieldPainter extends CustomPainter {
+  _FieldPainter(this.layout, this.colors, {this.gutter = false});
+
+  final DialInLayout layout;
+  final AppColors colors;
+  final bool gutter;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (gutter) {
+      canvas
+        ..clipRect(Offset.zero & size)
+        ..drawRect(Offset.zero & size, Paint()..color = colors.card);
+    }
+    final field = Paint()..color = _fieldColor(colors);
+    // In the gutter the right corners belong to the scrolling part.
+    final right = gutter ? size.width + 20 : size.width;
+    for (final (top, bottom) in layout.fields) {
+      canvas.drawRRect(
+        RRect.fromLTRBR(0, top, right, bottom, const Radius.circular(12)),
+        field,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FieldPainter old) =>
+      old.layout != layout || old.colors != colors;
+}
+
 // Days split by thin lines; the columns where something was changed get a
-// light tint — over the whole height.
+// light tint that fades out downwards.
 class _BackPainter extends CustomPainter {
   _BackPainter(this.layout, this.colors);
 
@@ -507,8 +571,17 @@ class _BackPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bottom = size.height - _xH;
-    final tint = Paint()..color = colors.textPrimary.withValues(alpha: 0.06);
+    final bottom = layout.plotsBottom;
+    final fade = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          colors.textPrimary.withValues(alpha: 0.10),
+          colors.textPrimary.withValues(alpha: 0),
+        ],
+        stops: const [0, 0.75],
+      ).createShader(Rect.fromLTRB(0, 0, size.width, bottom));
     for (var i = 0; i < layout.count; i++) {
       if (!layout.changed(i)) continue;
       canvas.drawRRect(
@@ -519,7 +592,7 @@ class _BackPainter extends CustomPainter {
           bottom,
           const Radius.circular(6),
         ),
-        tint,
+        fade,
       );
     }
     final line = Paint()
@@ -547,8 +620,8 @@ class _CursorPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final x = layout.x(selected);
     canvas.drawLine(
-      Offset(x, _headH),
-      Offset(x, size.height - _xH),
+      Offset(x, _changeH),
+      Offset(x, layout.plotsBottom),
       Paint()
         ..color = colors.textPrimary.withValues(alpha: 0.45)
         ..strokeWidth = 1,
@@ -620,7 +693,7 @@ class _XPainter extends CustomPainter {
           fontWeight: FontWeight.w600,
         ),
       );
-      tp.paint(canvas, Offset(layout.x(i) - tp.width / 2, 4));
+      tp.paint(canvas, Offset(layout.x(i) - tp.width / 2, 6));
     }
   }
 
@@ -629,9 +702,9 @@ class _XPainter extends CustomPainter {
       old.selected != selected || old.layout != layout;
 }
 
-/// One chart: settings as a step line in the secondary color (the value
-/// holds until the next change), results as a white line with dots;
-/// a missing value leaves a gap.
+/// One chart: settings as a grey step line (the value holds until the next
+/// change), results as a white line; a missing value leaves a gap. Points
+/// only where something was changed (a ring) and at the chosen shot.
 class DialInChartPainter extends CustomPainter {
   DialInChartPainter({
     required this.layout,
@@ -662,11 +735,15 @@ class DialInChartPainter extends CustomPainter {
         );
       }
     }
-    final grid = Paint()
+    // Dotted grid lines.
+    final dot = Paint()
       ..color = colors.divider
-      ..strokeWidth = 0.5;
+      ..strokeWidth = 1;
     for (final v in scale.grid) {
-      canvas.drawLine(Offset(0, scale.y(v)), Offset(w, scale.y(v)), grid);
+      final y = scale.y(v);
+      for (var x = 0.0; x < w; x += 3) {
+        canvas.drawLine(Offset(x, y), Offset(x + 1, y), dot);
+      }
     }
 
     final setting = metric.isSetting;
@@ -700,11 +777,12 @@ class DialInChartPainter extends CustomPainter {
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
+        ..strokeWidth = setting ? 1.5 : 2
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round,
     );
 
+    final field = _fieldColor(colors);
     for (var i = 0; i < shots.length; i++) {
       final v = shots[i][metric];
       if (v == null) continue;
@@ -716,7 +794,7 @@ class DialInChartPainter extends CustomPainter {
           );
       if (changed) {
         canvas
-          ..drawCircle(c, 4.5, Paint()..color = colors.card)
+          ..drawCircle(c, 4.5, Paint()..color = field)
           ..drawCircle(
             c,
             4.5,
@@ -727,8 +805,6 @@ class DialInChartPainter extends CustomPainter {
           );
       } else if (i == selected) {
         canvas.drawCircle(c, 4.5, Paint()..color = colors.textPrimary);
-      } else {
-        canvas.drawCircle(c, 3, Paint()..color = color);
       }
     }
   }
@@ -738,14 +814,24 @@ class DialInChartPainter extends CustomPainter {
       old.selected != selected || old.layout != layout || old.colors != colors;
 }
 
-// ── Detail card ──────────────────────────────────────────────────────────
+// ── The chosen shot ──────────────────────────────────────────────────────
 
-/// What the chosen shot changed and what that did.
+/// What the chosen shot changed and what that did — floating over the
+/// bottom of the page. A swipe down or a tap on the handle folds it to its
+/// first line, a swipe up or a tap opens it again.
 class DialInShotCard extends StatelessWidget {
-  const DialInShotCard({super.key, required this.series, required this.index});
+  const DialInShotCard({
+    super.key,
+    required this.series,
+    required this.index,
+    this.folded = false,
+    this.onFold,
+  });
 
   final DialInSeries series;
   final int index;
+  final bool folded;
+  final ValueChanged<bool>? onFold;
 
   @override
   Widget build(BuildContext context) {
@@ -769,65 +855,156 @@ class DialInShotCard extends StatelessWidget {
               'variation.'
         : null;
     final body = TextStyle(color: colors.textSecondary, fontSize: 13);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text(
-              'Shot ${index + 1}',
-              style: TextStyle(
-                color: colors.textPrimary,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              sub,
-              style: TextStyle(color: colors.textTertiary, fontSize: 11),
+    final warn = body.copyWith(color: colors.sensorUp, height: 1.35);
+    final surface = Color.alphaBlend(
+      colors.textPrimary.withValues(alpha: 0.06),
+      colors.card,
+    );
+    return GestureDetector(
+      onVerticalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        if (v > 150 && !folded) onFold?.call(true);
+        if (v < -150 && folded) onFold?.call(false);
+      },
+      child: Container(
+        key: const ValueKey('dial-in-shot-panel'),
+        decoration: BoxDecoration(
+          color: surface.withValues(alpha: 0.96),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: colors.divider),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.4),
+              blurRadius: 24,
+              offset: const Offset(0, -6),
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        if (prev == null)
-          Text('Starting point', style: body)
-        else if (changes.isEmpty)
-          Text('No changes', style: body)
-        else
-          for (final c in changes)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Text(switch (c) {
-                SettingChange() => c.text,
-                BagChange() => 'New bag',
-              }, style: body.copyWith(color: colors.sensorUp)),
-            ),
-        if (effect != null && effect.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            effect,
-            key: const ValueKey('dial-in-effect'),
-            style: TextStyle(color: colors.textPrimary, fontSize: 13),
-          ),
-        ],
-        if (note != null) ...[
-          const SizedBox(height: 8),
-          Text(note, style: body.copyWith(fontSize: 12.5, height: 1.4)),
-        ],
-        const SizedBox(height: 14),
-        AppButton(
-          label: 'Open shot',
-          variant: AppButtonVariant.neutral,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => ShotDetailScreen(shotId: s.shot.id),
-            ),
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          alignment: Alignment.bottomCenter,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Handle: tap to fold or open.
+              Semantics(
+                button: true,
+                label: folded ? 'Show shot details' : 'Hide shot details',
+                child: InkWell(
+                  key: const ValueKey('dial-in-shot-handle'),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(16),
+                  ),
+                  onTap: () => onFold?.call(!folded),
+                  child: SizedBox(
+                    height: 16,
+                    child: Center(
+                      child: Container(
+                        width: 32,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: colors.textTertiary.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(14, 0, 4, folded ? 4 : 0),
+                child: Row(
+                  children: [
+                    Text(
+                      'Shot ${index + 1}',
+                      style: TextStyle(
+                        color: colors.textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colors.textTertiary,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.accent,
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.only(left: 10, right: 6),
+                      ),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ShotDetailScreen(shotId: s.shot.id),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Open shot'),
+                          Icon(Icons.chevron_right, size: 18),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!folded)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (prev == null)
+                        Text('Starting point', style: body)
+                      else if (changes.isEmpty)
+                        Text('No changes', style: body)
+                      else
+                        Wrap(
+                          children: [
+                            for (final (i, c) in changes.indexed) ...[
+                              if (i > 0) Text(' · ', style: warn),
+                              Text(switch (c) {
+                                SettingChange() => c.text,
+                                BagChange() => 'New bag',
+                              }, style: warn),
+                            ],
+                          ],
+                        ),
+                      if (effect != null && effect.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          effect,
+                          key: const ValueKey('dial-in-effect'),
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                      if (note != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          note,
+                          style: body.copyWith(fontSize: 12, height: 1.4),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

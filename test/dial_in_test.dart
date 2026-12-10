@@ -326,6 +326,16 @@ void main() {
       expect(find.text('No changes'), findsOneWidget);
       expect(find.textContaining('Same settings repeated'), findsOneWidget);
       expect(find.text('Match ±0 · Shot time −1 s'), findsOneWidget);
+
+      // The floating panel folds to its first line and opens again.
+      final handle = find.byKey(const ValueKey('dial-in-shot-handle'));
+      await tester.tap(handle);
+      await settle(tester);
+      expect(find.text('Shot 3'), findsOneWidget);
+      expect(find.text('No changes'), findsNothing);
+      await tester.tap(handle);
+      await settle(tester);
+      expect(find.text('No changes'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -382,7 +392,8 @@ void main() {
 
       await tester.tap(find.text('Turbo'));
       await settle(tester);
-      expect(find.text('Kiambu · Turbo'), findsOneWidget);
+      expect(find.text('TURBO'), findsOneWidget);
+      expect(find.text('Kiambu'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await settle(tester);
     });
