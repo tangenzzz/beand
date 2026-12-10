@@ -171,6 +171,18 @@ class _DialInScreenState extends State<DialInScreen> {
                                 onSelect: (i) => setState(
                                   () => _selectedId = series.shots[i].shot.id,
                                 ),
+                                // Rating happens in the shot; the chart
+                                // updates by itself afterwards.
+                                onRate: (i) {
+                                  final id = series.shots[i].shot.id;
+                                  setState(() => _selectedId = id);
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          ShotDetailScreen(shotId: id),
+                                    ),
+                                  );
+                                },
                               ),
                             ],
                           ),
@@ -307,7 +319,7 @@ class _Head extends StatelessWidget {
         Text(
           series.profileName.toUpperCase(),
           style: TextStyle(
-            color: onPhoto ? colors.textSecondary : colors.textTertiary,
+            color: colors.accent,
             fontSize: 11,
             letterSpacing: 0.6,
             shadows: shadow,
@@ -331,7 +343,8 @@ class _Head extends StatelessWidget {
   }
 }
 
-/// "8 shots · Dialed in" — the status in the accent color.
+/// "8 shots · Dialed in" — the status in the accent color; "8 shots ·
+/// 2 rated" while not every shot has a rating.
 class DialInStatusText extends StatelessWidget {
   const DialInStatusText({super.key, required this.series, this.style});
 
@@ -342,6 +355,7 @@ class DialInStatusText extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final n = series.shots.length;
+    final rated = series.ratedCount;
     final base = (style ?? const TextStyle()).copyWith(
       color: colors.textSecondary,
     );
@@ -357,6 +371,9 @@ class DialInStatusText extends StatelessWidget {
               style: TextStyle(color: colors.accent),
             ),
           ],
+          // Not every shot rated yet: how many are.
+          if (!isDialedIn(series) && rated > 0 && rated < n)
+            TextSpan(text: ' · $rated rated'),
         ],
       ),
     );
@@ -379,12 +396,19 @@ const _panelPad = 4.0;
 const _panelGap = 14.0;
 
 /// Plot height: Rating large, settings low, other results in between.
-double _plotH(DialInMetric m) => m == DialInMetric.match
-    ? 110
+/// With few ratings the rating is a low row of numbers.
+double _plotH(DialInMetric m, DialInSeries s) => m == DialInMetric.match
+    ? (s.fewRatings ? 38 : 110)
     : m.isSetting
     ? 38
     : 48;
-double _chartH(DialInMetric m) => _plotTop + _plotH(m) + 8;
+double _chartH(DialInMetric m, DialInSeries s) => _plotTop + _plotH(m, s) + 8;
+
+/// Height of the "+" (rate this shot) in the rating chart: in the middle of
+/// the row of numbers, or at the bottom under the curve.
+double dialInRatePlusY(DialInSeries s) => s.fewRatings
+    ? _plotTop + _plotH(DialInMetric.match, s) / 2
+    : _plotTop + _plotH(DialInMetric.match, s) - 9;
 
 /// The fields' color: a little darker than the tile.
 Color _fieldColor(AppColors c) => Color.lerp(c.card, c.bg, 0.5)!;
@@ -416,7 +440,7 @@ class DialInLayout {
       y += _panelPad;
       for (final m in group) {
         tops[m] = y;
-        y += _chartH(m);
+        y += _chartH(m, series);
       }
       y += _panelPad;
       fields.add((start, y));
@@ -457,7 +481,13 @@ class DialInScale {
     final lo = vs.reduce(math.min), hi = vs.reduce(math.max);
     var span = hi - lo;
     if (span < 1e-9) span = math.max(lo.abs() * 0.1, 1);
-    return DialInScale._(lo, hi, lo - span * 0.15, hi + span * 0.15, _plotH(m));
+    return DialInScale._(
+      lo,
+      hi,
+      lo - span * 0.15,
+      hi + span * 0.15,
+      _plotH(m, series),
+    );
   }
 
   DialInScale._(this.dataLo, this.dataHi, this.lo, this.hi, this.height);
@@ -476,11 +506,15 @@ class DialInChartStack extends StatefulWidget {
     required this.series,
     required this.selected,
     required this.onSelect,
+    this.onRate,
   });
 
   final DialInSeries series;
   final int selected;
   final ValueChanged<int> onSelect;
+
+  /// A tap on the "+" of a shot without a rating.
+  final ValueChanged<int>? onRate;
 
   @override
   State<DialInChartStack> createState() => _DialInChartStackState();
@@ -537,8 +571,23 @@ class _DialInChartStackState extends State<DialInChartStack> {
                     child: GestureDetector(
                       key: const ValueKey('dial-in-columns'),
                       behavior: HitTestBehavior.opaque,
-                      onTapUp: (d) =>
-                          widget.onSelect(layout.indexAt(d.localPosition.dx)),
+                      onTapUp: (d) {
+                        final i = layout.indexAt(d.localPosition.dx);
+                        final top = layout.tops[DialInMetric.match];
+                        final plusY = top == null
+                            ? null
+                            : top + dialInRatePlusY(widget.series);
+                        // The "+" takes a 44 pt high band of its column.
+                        if (widget.onRate != null &&
+                            plusY != null &&
+                            widget.series.shots[i][DialInMetric.match] ==
+                                null &&
+                            (d.localPosition.dy - plusY).abs() <= 22) {
+                          widget.onRate!(i);
+                        } else {
+                          widget.onSelect(i);
+                        }
+                      },
                       child: CustomPaint(
                         painter: _BackPainter(layout, colors),
                         foregroundPainter: _CursorPainter(layout, sel, colors),
@@ -557,7 +606,10 @@ class _DialInChartStackState extends State<DialInChartStack> {
                                   top: layout.tops[m],
                                   child: CustomPaint(
                                     key: ValueKey('dial-in-chart-${m.name}'),
-                                    size: Size(layout.width, _chartH(m)),
+                                    size: Size(
+                                      layout.width,
+                                      _chartH(m, layout.series),
+                                    ),
                                     painter: DialInChartPainter(
                                       layout: layout,
                                       metric: m,
@@ -596,27 +648,30 @@ class _DialInChartStackState extends State<DialInChartStack> {
                           left: 10,
                           width: _labelW - 42,
                           top: layout.tops[m],
-                          height: _chartH(m),
+                          height: _chartH(m, layout.series),
                           child: _Label(
                             metric: m,
                             value: widget.series.shots[sel][m],
                           ),
                         ),
-                        for (final v in scales[m]!.grid)
-                          Positioned(
-                            right: 4,
-                            width: 30,
-                            top: layout.tops[m]! + scales[m]!.y(v) - 6,
-                            child: Text(
-                              m.format(v, withUnit: false),
-                              textAlign: TextAlign.right,
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: colors.textTertiary,
-                                fontSize: 9,
+                        // The row of ratings has no scale.
+                        if (!(m == DialInMetric.match &&
+                            widget.series.fewRatings))
+                          for (final v in scales[m]!.grid)
+                            Positioned(
+                              right: 4,
+                              width: 30,
+                              top: layout.tops[m]! + scales[m]!.y(v) - 6,
+                              child: Text(
+                                m.format(v, withUnit: false),
+                                textAlign: TextAlign.right,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: colors.textTertiary,
+                                  fontSize: 9,
+                                ),
                               ),
                             ),
-                          ),
                       ],
                     ],
                   ),
@@ -854,6 +909,10 @@ class DialInChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final shots = layout.series.shots;
     final w = layout.width;
+    if (metric == DialInMetric.match && layout.series.fewRatings) {
+      _paintFewRatings(canvas);
+      return;
+    }
     final target = metric.target;
     if (target != null) {
       final top = scale.y(math.min(target.$2, scale.hi));
@@ -874,6 +933,10 @@ class DialInChartPainter extends CustomPainter {
       for (var x = 0.0; x < w; x += 3) {
         canvas.drawLine(Offset(x, y), Offset(x + 1, y), dot);
       }
+    }
+    if (metric == DialInMetric.match) {
+      _paintRatingCurve(canvas);
+      return;
     }
 
     final setting = metric.isSetting;
@@ -937,6 +1000,112 @@ class DialInChartPainter extends CustomPainter {
         canvas.drawCircle(c, 4.5, Paint()..color = colors.textPrimary);
       }
     }
+  }
+
+  // Few ratings: each rating as a number in its column, a "+" to rate the
+  // others.
+  void _paintFewRatings(Canvas canvas) {
+    final shots = layout.series.shots;
+    final cy = dialInRatePlusY(layout.series);
+    for (var i = 0; i < shots.length; i++) {
+      final v = shots[i][metric];
+      final x = layout.x(i);
+      if (v == null) {
+        _plus(canvas, Offset(x, cy), 11);
+        continue;
+      }
+      final sel = i == selected;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset(x, cy), width: 30, height: 22),
+          const Radius.circular(11),
+        ),
+        Paint()
+          ..color = sel
+              ? colors.textPrimary
+              : colors.textPrimary.withValues(alpha: 0.08),
+      );
+      final tp = _text(
+        '${v.round()}',
+        TextStyle(
+          color: sel
+              ? colors.card
+              : v >= metric.target!.$1
+              ? colors.accent
+              : colors.textPrimary,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      );
+      tp.paint(canvas, Offset(x - tp.width / 2, cy - tp.height / 2));
+    }
+  }
+
+  // Enough ratings: a curve through the rated shots — dashed and paler
+  // across shots without a rating, which get a small "+" at the bottom.
+  void _paintRatingCurve(Canvas canvas) {
+    final shots = layout.series.shots;
+    final pts = [
+      for (var i = 0; i < shots.length; i++)
+        if (shots[i][metric] != null)
+          (i, Offset(layout.x(i), scale.y(shots[i][metric]!))),
+    ];
+    final solid = Paint()
+      ..color = colors.textPrimary
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    final faint = Paint()
+      ..color = colors.textPrimary.withValues(alpha: 0.6)
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (var k = 1; k < pts.length; k++) {
+      final (i0, a) = pts[k - 1];
+      final (i1, b) = pts[k];
+      if (i1 == i0 + 1) {
+        canvas.drawLine(a, b, solid);
+      } else {
+        final d = b - a;
+        final len = d.distance;
+        final u = d / len;
+        for (var t = 0.0; t < len; t += 7) {
+          canvas.drawLine(a + u * t, a + u * math.min(t + 3, len), faint);
+        }
+      }
+    }
+    for (final (i, p) in pts) {
+      canvas.drawCircle(
+        p,
+        i == selected ? 4.5 : 3,
+        Paint()..color = colors.textPrimary,
+      );
+    }
+    final py = dialInRatePlusY(layout.series);
+    for (var i = 0; i < shots.length; i++) {
+      if (shots[i][metric] == null) _plus(canvas, Offset(layout.x(i), py), 9);
+    }
+  }
+
+  // A dashed circle with a "+": rate this shot.
+  void _plus(Canvas canvas, Offset c, double r) {
+    final p = Paint()
+      ..color = colors.textTertiary
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    const n = 12;
+    for (var k = 0; k < n; k++) {
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: r),
+        k * 2 * math.pi / n,
+        math.pi / n,
+        false,
+        p,
+      );
+    }
+    final h = r * 0.45;
+    canvas
+      ..drawLine(c - Offset(h, 0), c + Offset(h, 0), p..strokeWidth = 1.3)
+      ..drawLine(c - Offset(0, h), c + Offset(0, h), p);
   }
 
   @override

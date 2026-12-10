@@ -178,6 +178,37 @@ void main() {
       expect(one.shots.first[DialInMetric.ratio], 2);
     });
 
+    test('the rating comes last, under the ratio', () async {
+      final b = await bag();
+      final s = DialInSeries.of('k', [await shot(b.id, stars: 4)], {b.id: b});
+      expect(s.metrics.last, DialInMetric.match);
+      expect(
+        s.metrics.indexOf(DialInMetric.match),
+        greaterThan(s.metrics.indexOf(DialInMetric.ratio)),
+      );
+    });
+
+    test('under three ratings the rating is a row of numbers', () async {
+      final b = await bag();
+      final two = DialInSeries.of(
+        'k',
+        [
+          await shot(b.id, stars: 4),
+          await shot(b.id),
+          await shot(b.id, stars: 3),
+        ],
+        {b.id: b},
+      );
+      expect(two.ratedCount, 2);
+      expect(two.fewRatings, isTrue);
+      final three = DialInSeries.of(
+        'k',
+        [...two.shots.map((x) => x.shot), await shot(b.id, stars: 5)],
+        {b.id: b},
+      );
+      expect(three.fewRatings, isFalse);
+    });
+
     test('days split at midnight, local time', () async {
       final b = await bag(roast: DateTime(2026, 12, 1));
       final s = DialInSeries.of(
@@ -238,6 +269,56 @@ void main() {
       ],
       child: MaterialApp(theme: buildAppTheme(), home: home),
     );
+
+    testWidgets('a tap on the "+" of an unrated shot asks to rate it', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(420, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late DialInSeries series;
+      await tester.runAsync(() async {
+        final b = await bag();
+        series = DialInSeries.of(
+          'k',
+          [
+            await shot(b.id, stars: 4),
+            await shot(b.id, at: day.add(const Duration(minutes: 5))),
+          ],
+          {b.id: b},
+        );
+      });
+      int? rated, picked;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: Scaffold(
+            body: DialInChartStack(
+              series: series,
+              selected: 0,
+              onSelect: (i) => picked = i,
+              onRate: (i) => rated = i,
+            ),
+          ),
+        ),
+      );
+      final chart = tester.getRect(
+        find.byKey(const ValueKey('dial-in-chart-match')),
+      );
+      final columns = tester.getRect(
+        find.byKey(const ValueKey('dial-in-columns')),
+      );
+      final col = columns.width / 2;
+      final y = chart.top + dialInRatePlusY(series);
+      // The rated shot has no "+": a tap there picks it.
+      await tester.tapAt(Offset(columns.left + col * 0.5, y));
+      expect((picked, rated), (0, null));
+      await tester.tapAt(Offset(columns.left + col * 1.5, y));
+      expect(rated, 1);
+      // Far from the "+" the column is just picked.
+      await tester.tapAt(Offset(columns.left + col * 1.5, columns.top + 40));
+      expect(picked, 1);
+    });
 
     testWidgets('a tap on a column picks the shot in every chart', (
       tester,
