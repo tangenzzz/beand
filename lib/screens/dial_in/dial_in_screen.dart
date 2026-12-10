@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -211,8 +210,8 @@ const _heroH = 230.0;
 /// Where the head's text starts over a photo.
 const _heroTextTop = 120.0;
 
-/// Profile image and bag photo, blurred and toned down, the one on the left
-/// running into the one on the right; fades into the tile at the bottom like
+/// Profile image and bag photo, sharp, the one on the left running softly
+/// into the one on the right; fades into the tile at the bottom like
 /// the photo on the coffee screen.
 class _HeroBackground extends StatelessWidget {
   const _HeroBackground({required this.photos});
@@ -225,7 +224,7 @@ class _HeroBackground extends StatelessWidget {
     Widget photo(File f) => Image.file(
       f,
       fit: BoxFit.cover,
-      cacheWidth: 400,
+      cacheWidth: 800,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
     );
     Widget masked(File f, {required bool left}) => ShaderMask(
@@ -233,7 +232,7 @@ class _HeroBackground extends StatelessWidget {
       shaderCallback: (r) => LinearGradient(
         begin: left ? Alignment.centerLeft : Alignment.centerRight,
         end: left ? Alignment.centerRight : Alignment.centerLeft,
-        stops: const [0.35, 1],
+        stops: const [0.3, 0.72],
         colors: const [Colors.white, Colors.transparent],
       ).createShader(r),
       child: photo(f),
@@ -242,47 +241,40 @@ class _HeroBackground extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          ClipRect(
-            child: ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: Transform.scale(
-                scale: 1.25,
-                child: photos.length == 1
-                    ? photo(photos.single)
-                    : LayoutBuilder(
-                        // Each photo takes 70 % of the width; they overlap
-                        // in the middle where both fade.
-                        builder: (context, box) => Stack(
-                          children: [
-                            Positioned(
-                              left: 0,
-                              top: 0,
-                              bottom: 0,
-                              width: box.maxWidth * 0.7,
-                              child: masked(photos[0], left: true),
-                            ),
-                            Positioned(
-                              right: 0,
-                              top: 0,
-                              bottom: 0,
-                              width: box.maxWidth * 0.7,
-                              child: masked(photos[1], left: false),
-                            ),
-                          ],
-                        ),
-                      ),
+          if (photos.length == 1)
+            photo(photos.single)
+          else
+            LayoutBuilder(
+              // Each photo takes 70 % of the width; they overlap
+              // in the middle where both fade.
+              builder: (context, box) => Stack(
+                children: [
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: box.maxWidth * 0.7,
+                    child: masked(photos[0], left: true),
+                  ),
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: box.maxWidth * 0.7,
+                    child: masked(photos[1], left: false),
+                  ),
+                ],
               ),
             ),
-          ),
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                stops: const [0, 0.45, 1],
+                stops: const [0, 0.5, 1],
                 colors: [
-                  colors.card.withValues(alpha: 0.3),
-                  colors.card.withValues(alpha: 0.65),
+                  colors.card.withValues(alpha: 0.15),
+                  colors.card.withValues(alpha: 0.55),
                   colors.card,
                 ],
               ),
