@@ -662,6 +662,7 @@ class _DialInChartStackState extends State<DialInChartStack> {
                           height: _chartH(m, layout.series),
                           child: _Label(
                             metric: m,
+                            label: m.labelOn(widget.series.machine),
                             value: widget.series.shots[sel][m],
                           ),
                         ),
@@ -698,9 +699,14 @@ class _DialInChartStackState extends State<DialInChartStack> {
 
 /// Name and the chosen shot's value of one chart, left of it.
 class _Label extends StatelessWidget {
-  const _Label({required this.metric, required this.value});
+  const _Label({
+    required this.metric,
+    required this.label,
+    required this.value,
+  });
 
   final DialInMetric metric;
+  final String label;
   final double? value;
 
   @override
@@ -711,7 +717,7 @@ class _Label extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          metric.label,
+          label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(color: colors.textSecondary, fontSize: 10.5),
@@ -1218,7 +1224,8 @@ class DialInShotCard extends StatelessWidget {
                     child: Row(
                       children: [
                         Text(
-                          'Shot ${index + 1}',
+                          '${series.machine == 'pourover' ? 'Brew' : 'Shot'} '
+                          '${index + 1}',
                           style: TextStyle(
                             color: colors.textPrimary,
                             fontSize: 15,
@@ -1320,6 +1327,7 @@ String dialInEffect(DialInShot prev, DialInShot cur) {
   for (final m in [
     DialInMetric.match,
     DialInMetric.shotTime,
+    DialInMetric.beverage,
     DialInMetric.ey,
   ]) {
     final a = prev[m], b = cur[m];
@@ -1327,7 +1335,7 @@ String dialInEffect(DialInShot prev, DialInShot cur) {
     final d = b - a;
     final text = m.format(d.abs());
     final sign = d.abs() < 1e-9 ? '±' : (d > 0 ? '+' : '−');
-    parts.add('${m.label} $sign$text');
+    parts.add('${m.labelOn(cur.shot.machine)} $sign$text');
   }
   return parts.join(' · ');
 }

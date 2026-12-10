@@ -14,9 +14,14 @@ enum DialInMetric {
   // rating last — the chart stack keeps this order.
   grind('Grind', short: 'Grind'),
   dose('Dose', unit: ' g', decimals: 1, short: 'Dose'),
+  // Pour Over: the water poured — what you set there instead of a yield.
+  water('Water', unit: ' g', short: 'Water'),
   yieldG('Yield', unit: ' g', decimals: 1, short: 'Yield'),
   temperature('Temperature', unit: ' °C', decimals: 1, short: 'Temp'),
   shotTime('Shot time', isSetting: false, unit: ' s'),
+  // Pour Over: the brewed coffee in the server, weighed after the brewer
+  // came off — a result there, while an espresso's yield is set.
+  beverage('Yield', isSetting: false, unit: ' g'),
   ratio('Ratio', isSetting: false, decimals: 2),
   match('Rating', isSetting: false, target: (80, 100)),
   // No TDS reading is stored yet: the chart stays hidden until there is.
@@ -43,6 +48,10 @@ enum DialInMetric {
 
   /// Target range, drawn as a band.
   final (double, double)? target;
+
+  /// The name on [machine]: a pour over is brewed, not pulled.
+  String labelOn(String machine) =>
+      this == shotTime && machine == 'pourover' ? 'Brew time' : label;
 
   String format(double v, {bool withUnit = true}) {
     if (this == ratio) return '1:${_trim(v, 1)}';
@@ -100,19 +109,26 @@ class DialInShot {
   DialInShot._(this.shot, this.bag, this.values, this.targetYield);
 
   factory DialInShot.of(Shot shot, Bean? bag) {
+    final pourOver = shot.machine == 'pourover';
     final target = shot.machine == 'meticulous'
         ? _positive(_profileMap(shot)?['final_weight'])
         : null;
     final dose = _positive(shot.doseGrams);
-    final yieldG = target ?? _positive(shot.finalWeight);
+    // Pour Over: finalWeight is the water poured, the yield is what ended
+    // up in the server; the ratio is water to coffee, as brewers count it.
+    final water = pourOver ? _positive(shot.finalWeight) : null;
+    final yieldG = pourOver ? null : target ?? _positive(shot.finalWeight);
+    final out = water ?? yieldG;
     final grind = double.tryParse((shot.grindSize ?? '').trim());
     final ms = shot.durationMs;
     return DialInShot._(shot, bag, {
       DialInMetric.match: matchScore(shot),
       DialInMetric.grind: grind,
       DialInMetric.dose: dose,
+      DialInMetric.water: water,
       DialInMetric.yieldG: yieldG,
-      DialInMetric.ratio: dose != null && yieldG != null ? yieldG / dose : null,
+      DialInMetric.beverage: pourOver ? _positive(shot.beverageGrams) : null,
+      DialInMetric.ratio: dose != null && out != null ? out / dose : null,
       DialInMetric.temperature: _positive(shot.profileTemp),
       DialInMetric.shotTime: ms != null && ms > 0 ? ms / 1000 : null,
       DialInMetric.ey: null,
@@ -202,6 +218,7 @@ List<DialInChange> diff(DialInShot prev, DialInShot cur) {
   for (final m in [
     DialInMetric.grind,
     DialInMetric.dose,
+    DialInMetric.water,
     DialInMetric.yieldG,
     DialInMetric.temperature,
   ]) {
@@ -210,6 +227,8 @@ List<DialInChange> diff(DialInShot prev, DialInShot cur) {
     final d = (b - a).abs();
     final min = switch (m) {
       DialInMetric.dose => 0.1,
+      // Poured by hand: a few grams either way are no change.
+      DialInMetric.water => 5.0,
       // A weighed yield wobbles; a target set in the profile does not.
       DialInMetric.yieldG => prev.targetYield && cur.targetYield ? 0.0 : 1.0,
       DialInMetric.temperature => 0.5,

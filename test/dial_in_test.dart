@@ -257,6 +257,43 @@ void main() {
     });
   });
 
+  test(
+    'Pour Over: water is set, the yield in the server is a result',
+    () async {
+      final b = await bag();
+      Future<Shot> brew(double water, double out, {int min = 0}) async {
+        final s = await shot(
+          b.id,
+          machine: 'pourover',
+          profile: '4:6',
+          dose: 15,
+          weight: water,
+          at: day.add(Duration(minutes: min)),
+        );
+        await (db.update(db.shots)..where((x) => x.id.equals(s.id))).write(
+          ShotsCompanion(beverageGrams: Value(out)),
+        );
+        return (db.select(
+          db.shots,
+        )..where((x) => x.id.equals(s.id))).getSingle();
+      }
+
+      final s = DialInSeries.of(
+        'k',
+        [await brew(240, 205), await brew(250, 214, min: 5)],
+        {b.id: b},
+      );
+      final last = s.shots.last;
+      expect(last[DialInMetric.water], 250);
+      expect(last[DialInMetric.beverage], 214);
+      expect(last[DialInMetric.yieldG], isNull);
+      expect(last[DialInMetric.ratio], closeTo(250 / 15, 1e-9));
+      expect(s.changes[1], const [SettingChange(DialInMetric.water, 240, 250)]);
+      expect(DialInMetric.shotTime.labelOn(s.machine), 'Brew time');
+      expect(dialInEffect(s.shots.first, last), contains('Yield +9 g'));
+    },
+  );
+
   test('without a profile: one entry per machine', () async {
     final b = await bag();
     await shot(b.id, machine: 'pourover', profile: null, at: day);
