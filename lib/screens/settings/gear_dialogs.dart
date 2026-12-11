@@ -699,7 +699,7 @@ class _DistributorCheck extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           const SettingsInfo(
-            'Weight of the Melodrip Z1 or Z1 MK2. '
+            'Weight of the Melodrip for Z1 and Z1 MK2. '
             'Auto will wait for it before the first pour.',
           ),
           const Spacer(),
