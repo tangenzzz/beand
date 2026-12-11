@@ -14,6 +14,7 @@ import '../../widgets/value_select_row.dart';
 import 'coffee_desk_data.dart';
 import 'my_coffee_desk_screen.dart' show GearIcon;
 import 'my_setup_dialogs.dart';
+import 'settings_widgets.dart' show SettingsInfo;
 
 // Add/edit dialogs of My Coffee Desk for everything that is not a grinder
 // or a water (those keep their own dialogs), and for brew chains. Same look
@@ -195,6 +196,15 @@ class _GearDialogState extends State<_GearDialog> {
   };
   late String? _shape = widget.gear?.specs['shape'] as String?;
 
+  // Brewer only: a distributor on the coffee and its weight.
+  late bool _distributor = widget.gear?.specs[Gear.distributorKey] == true;
+  late final _distributorWeight = TextEditingController(
+    text: switch (widget.gear?.specs[Gear.distributorWeightKey]) {
+      num v => v % 1 == 0 ? v.toStringAsFixed(0) : '$v',
+      _ => '',
+    },
+  );
+
   /// The piece's ID — for a new one set once the photo saved it early.
   late String? _id = widget.gear?.id;
 
@@ -224,7 +234,13 @@ class _GearDialogState extends State<_GearDialog> {
 
   @override
   void dispose() {
-    for (final c in [_brand, _model, _stock, ..._specs.values]) {
+    for (final c in [
+      _brand,
+      _model,
+      _stock,
+      _distributorWeight,
+      ..._specs.values,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -257,12 +273,21 @@ class _GearDialogState extends State<_GearDialog> {
     // Keys this form doesn't know (e.g. from a newer app version) stay.
     final specs = <String, Object?>{
       for (final e in (existing?.specs ?? const {}).entries)
-        if (!fields.any((f) => f.key == e.key) && e.key != 'shape')
+        if (!fields.any((f) => f.key == e.key) &&
+            e.key != 'shape' &&
+            !(widget.type == GearType.brewer &&
+                (e.key == Gear.distributorKey ||
+                    e.key == Gear.distributorWeightKey)))
           e.key: e.value,
       for (final f in fields)
         if (_specs[f.key]!.text.trim() case final text when text.isNotEmpty)
           f.key: f.numeric ? (_parse(text) ?? text) : text,
       'shape': ?_shape,
+      if (widget.type == GearType.brewer) ...{
+        if (_distributor) Gear.distributorKey: true,
+        // Kept when unticked, so ticking it again needs no new weighing.
+        Gear.distributorWeightKey: ?_parse(_distributorWeight.text),
+      },
     };
     final entered = int.tryParse(_stock.text.trim());
     // Unchanged: keep the count running from the old entry.
@@ -353,8 +378,31 @@ class _GearDialogState extends State<_GearDialog> {
                 : store.specSuggestions(type, f.key),
           ),
         // Brewer: weigh it on the connected scale (for Auto in Pour Over).
-        if (type == GearType.brewer && _specs['weight'] != null)
-          _WeighRow(controller: _specs['weight']!),
+        if (type == GearType.brewer && _specs['weight'] != null) ...[
+          _WeighRow(
+            controller: _specs['weight']!,
+            hint: 'Weigh it as you brew: with the paper filter, wet or dry.',
+          ),
+          // A distributor on the coffee (Melodrip): Auto waits for it after
+          // the coffee and counts its weight to the setup (user 2026-12-11).
+          _DistributorCheck(
+            value: _distributor,
+            onChanged: (v) => setState(() => _distributor = v),
+          ),
+          if (_distributor) ...[
+            SetupField(
+              key: const ValueKey('gear-distributorWeight'),
+              controller: _distributorWeight,
+              label: 'Distributor',
+              suffix: 'g',
+              numeric: true,
+            ),
+            _WeighRow(
+              controller: _distributorWeight,
+              hint: 'Weigh it as it goes on the coffee.',
+            ),
+          ],
+        ],
         if (hasStock(type))
           SetupField(
             key: const ValueKey('gear-stock'),
@@ -520,9 +568,10 @@ class _ChainDialogState extends State<_ChainDialog> {
 // Below the brewer's weight: what to put on the scale, and taking the
 // weight from the connected Pour Over scale (Tare first, then put it on).
 class _WeighRow extends StatelessWidget {
-  const _WeighRow({required this.controller});
+  const _WeighRow({required this.controller, required this.hint});
 
   final TextEditingController controller;
+  final String hint;
 
   @override
   Widget build(BuildContext context) {
@@ -536,7 +585,7 @@ class _WeighRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Weigh it as you brew: with the paper filter, wet or dry.',
+            hint,
             style: TextStyle(color: colors.textTertiary, fontSize: 12),
           ),
           Row(
@@ -573,6 +622,79 @@ class _WeighRow extends StatelessWidget {
                 ),
               ],
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// "Distributor" tick box under the brewer's weight, with "Melodrip ⓘ"
+// beside it (user 2026-12-11).
+class _DistributorCheck extends StatelessWidget {
+  const _DistributorCheck({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 2),
+      child: Row(
+        children: [
+          Semantics(
+            label: 'Distributor',
+            checked: value,
+            child: InkWell(
+              key: const ValueKey('gear-distributor'),
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => onChanged(!value),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: colors.textTertiary,
+                          width: 1.4,
+                        ),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: value
+                          ? Icon(
+                              Icons.check,
+                              size: 11,
+                              color: colors.textSecondary,
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Distributor',
+                      style: TextStyle(
+                        color: colors.textSecondary,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Text(
+            'Melodrip',
+            style: TextStyle(color: colors.textTertiary, fontSize: 14),
+          ),
+          const SizedBox(width: 4),
+          const SettingsInfo(
+            'Melodrip Z1 or Z1 MK2: lies on the coffee until the end. '
+            'Auto waits for it before the water.',
           ),
         ],
       ),

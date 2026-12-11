@@ -211,8 +211,29 @@ class PourOverBrewService extends LiveShotService {
   // With the Meticulous the machine's dial leads (user wish 2026-11-03):
   // the app follows its tares instead of taring itself, then starts the
   // brew by itself with the first water — like the machine does.
-  late final PourOverSetup prep = PourOverSetup(tare: () => scale.tare())
-    ..addListener(_onPrep);
+  late final PourOverSetup prep = PourOverSetup(
+    tare: () => scale.tare(),
+    distributor: _brewerDistributor,
+  )..addListener(_onPrep);
+
+  /// The distributor of the brewer in use (My Coffee Desk → brewer →
+  /// Distributor): the one recognised by its weight, else the chosen
+  /// chain's brewer.
+  SetupDistributor? _brewerDistributor() {
+    final brewer = _detectedBrewer ?? _chainBrewer();
+    final grams = brewer?.distributorGrams;
+    return grams == null ? null : (name: 'Melodrip', grams: grams);
+  }
+
+  Gear? _chainBrewer() {
+    final chain = setup.chain;
+    final store = setup.gear;
+    if (chain == null || store == null) return null;
+    return store
+        .gearOf(chain)
+        .where((g) => g.type == GearType.brewer)
+        .firstOrNull;
+  }
 
   bool _prepVisible = false;
   StreamSubscription<ScaleReading>? _prepSub;

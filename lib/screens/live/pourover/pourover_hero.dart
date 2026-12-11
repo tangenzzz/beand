@@ -69,13 +69,15 @@ class PourOverHero extends StatelessWidget {
         stepLine = null;
       }
     } else if (prepStep) {
-      label = '${prep.stepNumber}/${PourOverSetup.stepCount}';
+      label = '${prep.stepNumber}/${prep.stepCount}';
       stepLine = prep.status == SetupStatus.taring
           ? 'Taring…'
           : switch (prep.step) {
               SetupStep.server => 'Server on',
               SetupStep.brewer => 'Brewer on',
               SetupStep.coffee => 'Add coffee',
+              SetupStep.distributor =>
+                '${prep.awaitedDistributor?.name ?? 'Distributor'} on',
               SetupStep.done => '',
             };
     } else if (!running) {

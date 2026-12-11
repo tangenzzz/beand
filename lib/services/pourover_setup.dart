@@ -7,8 +7,12 @@ import '../scale/brew_scale.dart';
 
 /// Steps before a Pour Over brew on the Meticulous' scale, like the
 /// machine's own Pour Over mode on the dial: server on → tare → brewer on →
-/// tare → coffee in → tare.
-enum SetupStep { server, brewer, coffee, done }
+/// tare → coffee in → tare. A chain with a weighed distributor (Melodrip &
+/// co.) adds a fourth: distributor on the coffee → tare.
+enum SetupStep { server, brewer, coffee, distributor, done }
+
+/// A distributor that goes on the coffee before the water.
+typedef SetupDistributor = ({String name, double grams});
 
 enum SetupStatus {
   /// Waiting for the load of this step.
@@ -29,10 +33,20 @@ enum SetupStatus {
 /// Used with the Meticulous' scale in "Scale only" mode: the app leads and
 /// tares by itself (the machine's dial is not used then).
 class PourOverSetup extends ChangeNotifier {
-  PourOverSetup({required this.tare});
+  PourOverSetup({required this.tare, this.distributor});
 
   /// Tares the scale; throws if it failed.
   final Future<void> Function() tare;
+
+  /// The distributor of the chosen chain, if it has one with a weight —
+  /// asked when the coffee is in (the chain may change on the way: the
+  /// brewer picks it).
+  final SetupDistributor? Function()? distributor;
+
+  /// The distributor the running step waits for.
+  SetupDistributor? _awaited;
+  SetupDistributor? get awaitedDistributor =>
+      _step == SetupStep.distributor ? _awaited : null;
 
   /// Steady = the readings of the last [steadyWindow] stay within
   /// [steadyBand] (Meticulous noise idle: ±0.03 g).
@@ -65,11 +79,15 @@ class PourOverSetup extends ChangeNotifier {
 
   /// 1-based step for "2/3".
   int get stepNumber => _step.index + 1;
-  static const stepCount = 3;
+
+  /// 3, or 4 with a distributor.
+  int get stepCount =>
+      _step == SetupStep.distributor || distributor?.call() != null ? 4 : 3;
 
   double? serverG;
   double? brewerG;
   double? coffeeG;
+  double? distributorG;
 
   /// The coffee on the scale right now, while it is being weighed in.
   double? liveCoffeeG;
@@ -82,7 +100,8 @@ class PourOverSetup extends ChangeNotifier {
   void restart() {
     _step = SetupStep.server;
     _status = SetupStatus.waiting;
-    serverG = brewerG = coffeeG = liveCoffeeG = null;
+    serverG = brewerG = coffeeG = liveCoffeeG = distributorG = null;
+    _awaited = null;
     _coffeePlateau = null;
     _baseline = null;
     _window.clear();
@@ -165,10 +184,21 @@ class PourOverSetup extends ChangeNotifier {
         } else if (ms - plateau.ms >= coffeeSettle.inMilliseconds) {
           unawaited(confirm());
         }
+      case SetupStep.distributor:
+        // Only its own weight: water poured right away is no distributor
+        // (Tare records it anyway, Start Brew skips it).
+        final w = _awaited?.grams;
+        if (w != null && (g - w).abs() <= distributorTolerance(w)) {
+          unawaited(confirm());
+        }
       case SetupStep.done:
         break;
     }
   }
+
+  /// Like a brewer's weight (GearStore.brewerByWeight): 3 g or 3 %.
+  static double distributorTolerance(double grams) =>
+      math.max(3.0, grams * 0.03);
 
   void _record(double g) {
     switch (_step) {
@@ -179,6 +209,8 @@ class PourOverSetup extends ChangeNotifier {
       case SetupStep.coffee:
         coffeeG = math.max(0, g);
         liveCoffeeG = null;
+      case SetupStep.distributor:
+        distributorG = math.max(0, g);
       case SetupStep.done:
         break;
     }
@@ -225,9 +257,10 @@ class PourOverSetup extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Weight on the scale that belongs to the setup (brewer + coffee) — the
+  /// Weight on the scale that belongs to the setup (brewer, coffee and a
+  /// distributor) — the
   /// zero after the last step sits on top of it.
-  double get setupG => (brewerG ?? 0) + (coffeeG ?? 0);
+  double get setupG => (brewerG ?? 0) + (coffeeG ?? 0) + (distributorG ?? 0);
 
   /// Records the current step with the current weight and tares.
   Future<void> confirm() async {
@@ -244,7 +277,12 @@ class PourOverSetup extends ChangeNotifier {
     }
     _status = SetupStatus.waiting;
     _window.clear();
-    _step = SetupStep.values[_step.index + 1];
+    var next = SetupStep.values[_step.index + 1];
+    if (next == SetupStep.distributor) {
+      _awaited = distributor?.call();
+      if (_awaited == null) next = SetupStep.done;
+    }
+    _step = next;
     notifyListeners();
   }
 
@@ -253,5 +291,6 @@ class PourOverSetup extends ChangeNotifier {
     'serverG': serverG,
     'brewerG': brewerG,
     'coffeeG': coffeeG,
+    if (distributorG != null) 'distributorG': distributorG,
   };
 }

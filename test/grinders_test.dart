@@ -475,6 +475,41 @@ void main() {
     await scale.disconnect();
   });
 
+  testWidgets('My Coffee Desk: a brewer with a Melodrip keeps its weight, '
+      'unticked it keeps the weight but no longer counts', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final gear = GearStore.inMemory();
+    await tester.pumpWidget(mySetup(gear));
+    await addGear(tester, 'Brewer');
+    await tester.enterText(find.byKey(const ValueKey('gear-model')), 'Orea Z1');
+    expect(find.text('Melodrip'), findsOneWidget);
+    expect(find.byKey(const ValueKey('gear-distributorWeight')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('gear-distributor')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('gear-distributorWeight')),
+      '42,5',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final z1 = gear.ofType(GearType.brewer).single;
+    expect(z1.specs[Gear.distributorKey], isTrue);
+    expect(z1.distributorGrams, 42.5);
+
+    // Long press edits on the desk.
+    await tester.longPress(find.byKey(const ValueKey('avatar-Orea Z1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('gear-distributor')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final unticked = gear.ofType(GearType.brewer).single;
+    expect(unticked.distributorGrams, isNull);
+    expect(unticked.specs[Gear.distributorWeightKey], 42.5);
+  });
+
   testWidgets('My Setup: add a water recipe', (tester) async {
     tester.view.physicalSize = const Size(800, 1800);
     tester.view.devicePixelRatio = 1;

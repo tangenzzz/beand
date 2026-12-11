@@ -100,6 +100,18 @@ class Gear {
   /// it syncs and backs up with the piece and needs no new field.
   static const stockSinceKey = 'stockSince';
 
+  /// Brewer spec keys: a distributor (Melodrip) goes on the coffee, and
+  /// what it weighs — Auto in Pour Over waits for it (user 2026-12-11).
+  static const distributorKey = 'distributor';
+  static const distributorWeightKey = 'distributorWeight';
+
+  /// The distributor's weight when this brewer is used with one.
+  double? get distributorGrams {
+    if (specs[distributorKey] != true) return null;
+    final w = specs[distributorWeightKey];
+    return w is num && w > 0 ? w.toDouble() : null;
+  }
+
   /// When [stock] was entered; null for stock from before 2026-12-07
   /// (FilterStockWatcher stamps it then).
   DateTime? get stockSince => switch (specs[stockSinceKey]) {

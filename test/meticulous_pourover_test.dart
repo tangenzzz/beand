@@ -463,6 +463,74 @@ void main() {
       expect(prep.step, SetupStep.coffee);
     });
 
+    test('a distributor adds a fourth step: only its weight goes on', () async {
+      SetupDistributor? melodrip = (name: 'Melodrip', grams: 42);
+      // Its own count: the setUp's steps listen to the readings too.
+      var ownTares = 0;
+      prep = PourOverSetup(
+        tare: () async => ownTares++,
+        distributor: () => melodrip,
+      );
+      readings.stream.listen(prep.feed);
+      expect(prep.stepCount, 4);
+      steady.hold(0);
+      steady.hold(300);
+      await settle();
+      steady.hold(0);
+      steady.hold(120);
+      await settle();
+      steady.hold(0);
+      steady.hold(15, seconds: 4);
+      await settle();
+      expect(prep.coffeeG, 15);
+      expect(prep.step, SetupStep.distributor);
+      expect(prep.stepNumber, 4);
+      expect(prep.awaitedDistributor?.name, 'Melodrip');
+      expect(prep.done, isFalse);
+
+      // A weight that is not the Melodrip (water poured right away) waits.
+      steady.hold(0);
+      steady.hold(60);
+      await settle();
+      expect(prep.step, SetupStep.distributor);
+
+      steady.hold(0);
+      steady.hold(43.1); // within 3 g
+      await settle();
+      expect(prep.distributorG, 43.1);
+      expect(prep.done, isTrue);
+      expect(prep.setupG, closeTo(120 + 15 + 43.1, 1e-9));
+      expect(prep.toJson()['distributorG'], 43.1);
+      expect(ownTares, 4);
+
+      // Without one the coffee is the last step again.
+      melodrip = null;
+      prep.restart();
+      expect(prep.stepCount, 3);
+    });
+
+    test('Tare in the distributor step records it anyway', () async {
+      prep = PourOverSetup(
+        tare: () async => tares++,
+        distributor: () => (name: 'Melodrip', grams: 42),
+      );
+      readings.stream.listen(prep.feed);
+      steady.hold(0);
+      steady.hold(300);
+      await settle();
+      steady.hold(0);
+      steady.hold(120);
+      await settle();
+      steady.hold(0);
+      steady.hold(15, seconds: 4);
+      await settle();
+      expect(prep.step, SetupStep.distributor);
+      steady.hold(0);
+      await prep.confirm();
+      expect(prep.distributorG, 0);
+      expect(prep.done, isTrue);
+    });
+
     test('failed tare waits for Tare', () async {
       final failing = PourOverSetup(tare: () async => throw StateError('x'));
       await failing.confirm();
@@ -1144,6 +1212,18 @@ void main() {
       expect(store.brewerByWeight(50), isNull);
     });
 
+    test('only a ticked distributor with a weight counts', () {
+      Gear z1(Map<String, Object?> specs) =>
+          Gear(id: 'z1', type: GearType.brewer, model: 'Orea Z1', specs: specs);
+      expect(
+        z1({Gear.distributorKey: true, Gear.distributorWeightKey: 42.5})
+            .distributorGrams,
+        42.5,
+      );
+      expect(z1({Gear.distributorWeightKey: 42.5}).distributorGrams, isNull);
+      expect(z1({Gear.distributorKey: true}).distributorGrams, isNull);
+    });
+
     test('two brewers that weigh the same: no guess', () {
       final store = GearStore.inMemory(
         gear: [brewer('a', 'A', 30), brewer('b', 'B', 30)],
@@ -1286,6 +1366,104 @@ void main() {
           (await db.select(db.shots).get()).single.beverageGrams,
           closeTo(200, 0.1),
         );
+        service.dispose();
+      });
+    });
+
+    test('the recognised brewer\'s Melodrip: Auto waits for it, then the water '
+        'starts the brew and the yield counts it', () async {
+      SharedPreferences.setMockInitialValues({
+        PourOverBrewService.autoPrefKey: true,
+      });
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      var now = DateTime(2026, 12, 11, 8);
+      await withClock(Clock(() => now), () async {
+        final gear = GearStore.inMemory(
+          gear: [
+            brewer('v60', 'V60 02', 30.6),
+            Gear(
+              id: 'z1',
+              type: GearType.brewer,
+              model: 'Orea Z1',
+              brewModes: const {BrewMode.pourOver},
+              specs: {
+                'weight': 150.0,
+                Gear.distributorKey: true,
+                Gear.distributorWeightKey: 42.0,
+              },
+            ),
+          ],
+          chains: const [
+            BrewChain(id: 'c-v60', name: 'V60', gearIds: ['v60']),
+            BrewChain(id: 'c-z1', name: 'Orea', gearIds: ['z1']),
+          ],
+        );
+        final setup = ShotSetup.inMemory(machineKey: 'pourover')
+          ..gear = gear
+          ..setChain('c-v60');
+        final scale = _BtScale();
+        final store = _store([_github]);
+        await store.load();
+        final service = PourOverBrewService(
+          scale: scale,
+          recipes: store,
+          setup: setup,
+          database: db,
+        )..start();
+        service.selectRecipe(_github);
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        service.setPrepVisible(true);
+
+        Future<void> hold(int ticks) async {
+          for (var i = 0; i < ticks; i++) {
+            now = now.add(const Duration(milliseconds: 100));
+            scale.tick();
+          }
+          await Future<void>.delayed(Duration.zero);
+        }
+
+        await hold(12);
+        expect(service.prep.stepCount, 3, reason: 'the V60 has none');
+        scale.gross += 300;
+        await hold(15);
+        scale.gross += 151; // the Orea Z1
+        await hold(15);
+        expect(setup.chain?.id, 'c-z1');
+        expect(service.prep.stepCount, 4);
+        scale.gross += 15;
+        await hold(40);
+        expect(service.prep.step, SetupStep.distributor);
+        expect(service.prepComplete, isFalse);
+
+        // The Melodrip on the coffee is no water.
+        scale.gross += 42.4;
+        await hold(15);
+        await Future<void>.delayed(Duration.zero);
+        expect(service.stage, ShotStage.idle);
+        expect(service.prep.done, isTrue);
+        expect(service.prep.distributorG, closeTo(42.4, 1e-9));
+
+        // Now the water starts it.
+        scale.gross += 3;
+        await hold(4);
+        await Future<void>.delayed(Duration.zero);
+        expect(service.stage, ShotStage.running);
+        for (var w = 3.0; w < 250; w += 7.5) {
+          scale.gross += 7.5;
+          await hold(1);
+        }
+        await hold(20);
+
+        // Everything off with the Melodrip still on, then the server with
+        // 200 g back: the yield adds the Melodrip's weight too.
+        scale.gross = 0;
+        await hold(45);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(service.serverMissing, isTrue);
+        scale.gross = 300 + 200;
+        await hold(12);
+        expect(service.beverageG, closeTo(200, 0.1));
         service.dispose();
       });
     });
