@@ -1,12 +1,21 @@
 # bean'd
 
-**bean'd** is a free, open-source app for tracking coffee: espresso shots
-from [Meticulous](https://meticuloushome.com) and
-[GaggiMate](https://gaggimate.eu) machines, shots on any other espresso
-machine (with a Bluetooth scale and pressure sensor if you have them), and
-pour-over brews with a Bluetooth scale. It keeps a local archive of every shot and bean,
-independent of the machine, and can optionally sync between your own devices
-end-to-end encrypted over Nostr.
+**bean'd** is a free, open-source app for tracking coffee. Its main focus is
+the [Meticulous](https://meticuloushome.com) espresso machine; three more
+modes cover other ways of brewing:
+
+- **Meticulous**: live shots, preheat, profiles and the shot archive, the
+  heart of the app.
+- **GaggiMate**: the same for machines with a
+  [GaggiMate](https://gaggimate.eu) controller.
+- **Pour over**: guided recipes with a Bluetooth scale, live weight and flow.
+- **Espresso** for machines that are not smart: start and stop the shot in
+  the app, and connect a Bluetooth scale for weight and flow and a pressure
+  sensor (Pressensor, Bookoo Espresso Monitor) for the pressure curve.
+
+It keeps a local archive of every shot and bean, independent of the machine,
+and can optionally sync between your own devices end-to-end encrypted over
+Nostr.
 
 > bean'd is an independent open-source project and is not affiliated with
 > any of the manufacturers mentioned. All trademarks belong to their
@@ -28,9 +37,9 @@ end-to-end encrypted over Nostr.
 
 - **Live shot view** for Meticulous and GaggiMate: pressure, flow, weight and
   temperature, preheat ETA, start/stop from the phone.
-- **Any espresso machine**: no smart machine needed. Start and stop the
-  shot in the app; a Bluetooth scale adds weight and flow, a pressure sensor
-  (Pressensor, Bookoo Espresso Monitor) the pressure curve.
+- **Espresso mode** for machines that are not smart: the app is the timer;
+  a Bluetooth scale adds weight and flow, a pressure sensor (Pressensor,
+  Bookoo Espresso Monitor) the pressure curve.
 - **Shot history** that never disappears: shots are imported from the
   machine and kept locally, with filters, detail view, side-by-side compare,
   ratings and notes.
