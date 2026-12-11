@@ -137,6 +137,15 @@ List<Coffee> groupCoffees(
   ];
 }
 
+/// The bag to select for [bag]'s coffee: that one if [pickable] still
+/// offers it, else another pickable bag of the same coffee (a new pack),
+/// else none.
+Bean? brewableBagOf(Bean bag, Iterable<Bean> pickable) {
+  final key = coffeeKey(bag);
+  return pickable.where((b) => b.id == bag.id).firstOrNull ??
+      pickable.where((b) => coffeeKey(b) == key).firstOrNull;
+}
+
 /// The ids of all bags of [bag]'s coffee.
 List<int> coffeeBagIds(Iterable<Bean> beans, Bean bag) {
   final key = coffeeKey(bag);

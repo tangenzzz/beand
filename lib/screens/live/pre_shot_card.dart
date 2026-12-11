@@ -661,12 +661,7 @@ class _PreShotCardState extends State<PreShotCard>
     if (shot == null || !mounted) return null;
     final bag = _beanList.where((b) => b.id == shot.beanId).firstOrNull;
     if (bag == null) return null;
-    final pickable = _pickableBeans;
-    final key = coffeeKey(bag);
-    final brewable =
-        pickable.where((b) => b.id == bag.id).firstOrNull ??
-        pickable.where((b) => coffeeKey(b) == key).firstOrNull;
-    return (bag: bag, brewable: brewable);
+    return (bag: bag, brewable: brewableBagOf(bag, _pickableBeans));
   }
 
   void _clearSetupFields() {

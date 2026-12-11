@@ -21,6 +21,7 @@ import 'package:beand/services/live_shot_service.dart';
 import 'package:beand/services/pourover_brew_service.dart';
 import 'package:beand/services/shot_setup.dart';
 import 'package:beand/theme/app_theme.dart';
+import 'package:beand/widgets/value_select_row.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:beand/services/gear_store.dart';
@@ -350,6 +351,55 @@ void main() {
       });
     },
   );
+
+  testWidgets('Pre Brew: picking a profile brings the coffee of its last '
+      'pour over and its grind', (tester) async {
+    late int last, other;
+    await tester.runAsync(() async {
+      last = (await db.insertBean(
+        BeansCompanion.insert(
+          name: 'Gatomboya',
+          roaster: const Value('Kawa'),
+          openedAt: Value(DateTime(2026, 12, 1)),
+        ),
+      )).id;
+      other = (await db.insertBean(
+        BeansCompanion.insert(
+          name: 'Kii',
+          roaster: const Value('Kawa'),
+          openedAt: Value(DateTime(2026, 12, 6)),
+        ),
+      )).id;
+      await db
+          .into(db.shots)
+          .insert(
+            ShotsCompanion.insert(
+              timestamp: DateTime(2026, 12, 4),
+              beanId: Value(last),
+              doseGrams: const Value(15),
+              grindSize: const Value('24'),
+              profileName: const Value('Two Pours'),
+              machine: const Value('pourover'),
+            ),
+          );
+      brew.setup.setBean(other);
+      await tester.pumpWidget(wrap());
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await tester.pump();
+      // As a tap on it in the open list does.
+      final row = tester.widget<ValueSelectRow<String>>(
+        find.byWidgetPredicate(
+          (w) => w is ValueSelectRow<String> && w.label == 'Profile',
+        ),
+      );
+      row.onChanged!(_recipe.id);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(brew.setup.beanId, last);
+      expect(brew.setup.grindSize, 24);
+      await disposeTree(tester);
+    });
+  });
 
   testWidgets('Pre Brew: a chosen plan sets the dose, taken back off screen '
       'the recipe\'s returns', (tester) async {

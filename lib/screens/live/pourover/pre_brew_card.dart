@@ -79,6 +79,26 @@ class _PreBrewCardState extends State<PreBrewCard> {
     super.dispose();
   }
 
+  /// A profile picked: its dose, and the coffee of the last pour over with
+  /// it (its bag, else a pickable bag of that coffee) with that grind — as
+  /// on the espresso side (user 2026-12-11). No such bag left: the bean
+  /// stays.
+  Future<void> _selectRecipe(PourOverBrewService brew, BrewRecipe r) async {
+    brew.selectRecipe(r);
+    final setup = brew.setup;
+    final shot = await context.read<AppDatabase>().lastShotWithBean(
+      profileName: r.name,
+      machine: 'pourover',
+    );
+    if (!mounted || shot == null || setup.profileName != r.name) return;
+    final bag = _beanList.where((b) => b.id == shot.beanId).firstOrNull;
+    if (bag == null) return;
+    final brewable = brewableBagOf(bag, _pickableBeans);
+    if (brewable == null || brewable.id == setup.beanId) return;
+    setup.setBean(brewable.id);
+    unawaited(brew.applyLastGrind());
+  }
+
   List<Bean> get _pickableBeans {
     final stock = context.read<AppSettings>().showBeanStock;
     return pickableBags(_beanList, _beanUsage, stock: stock);
@@ -281,7 +301,7 @@ class _PreBrewCardState extends State<PreBrewCard> {
                           final r = recipes
                               .where((r) => r.id == id)
                               .firstOrNull;
-                          if (r != null) brew.selectRecipe(r);
+                          if (r != null) unawaited(_selectRecipe(brew, r));
                         },
                         // The same "+" as on the profile row.
                         action: ValueSelectAction(
