@@ -497,9 +497,15 @@ class BrewRecipeStore extends ChangeNotifier {
   /// Custom photo of the recipe with this name — pour-over shots only store
   /// the name (`Shots.profileName`), not the recipe ID.
   File? photoForName(String? name) {
+    final r = byName(name);
+    return r == null ? null : photoFor(r.id);
+  }
+
+  /// The recipe with this name in any list (shots only store the name).
+  BrewRecipe? byName(String? name) {
     if (name == null || name.isEmpty) return null;
     for (final r in [..._recipes, ..._machineRecipes, ..._imported]) {
-      if (r.name == name) return photoFor(r.id);
+      if (r.name == name) return r;
     }
     return null;
   }

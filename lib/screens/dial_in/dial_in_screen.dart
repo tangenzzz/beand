@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -7,6 +8,8 @@ import 'package:provider/provider.dart';
 
 import '../../database/database.dart';
 import '../../models/dial_in.dart';
+import '../../models/machine_profile.dart';
+import '../../services/brew_recipe_store.dart';
 import '../../services/dial_in_source.dart';
 import '../../services/profile_images.dart';
 import '../../theme/app_theme.dart';
@@ -88,23 +91,81 @@ class _DialInScreenState extends State<DialInScreen> {
     });
   }
 
-  // Header photos: the profile image on the left, the newest bag photo on
-  // the right — whichever exist.
-  List<File> _photos(DialInSeries series) {
+  // Header: the profile on the left, the newest bag photo on the right —
+  // whichever exist. A profile without a photo shows its color, as its
+  // tile does elsewhere in the app (user 2026-12-11).
+  List<_HeroPart> _parts(DialInSeries series) {
     final last = series.shots.last.shot;
-    final profile =
+    final machine = last.machine;
+    final name = last.profileName;
+    final recipes = context.watch<BrewRecipeStore?>();
+    final profilePath =
         last.profileImagePath ??
         context.watch<ProfileImages?>()?.pathFor(
-          machine: last.machine,
-          profileName: last.profileName,
-        );
+          machine: machine,
+          profileName: name,
+        ) ??
+        (machine == 'pourover' ? recipes?.photoForName(name)?.path : null);
     final bean = series.shots.reversed
         .map((s) => s.bag?.photoPath)
         .firstWhere((p) => p != null && p.isNotEmpty, orElse: () => null);
+    File? file(String? p) =>
+        p != null && p.isNotEmpty && File(p).existsSync() ? File(p) : null;
+    final profileFile = file(profilePath);
+    final profileFill = profileFile == null
+        ? _profileColor(last, recipes)
+        : null;
+    final beanFile = file(bean);
     return [
-      for (final p in [profile, bean])
-        if (p != null && p.isNotEmpty && File(p).existsSync()) File(p),
+      if (profileFile != null)
+        _HeroPart.photo(profileFile)
+      else if (profileFill != null)
+        _HeroPart.color(profileFill),
+      if (beanFile != null) _HeroPart.photo(beanFile),
     ];
+  }
+
+  /// Profile colors of the machines' profiles, by "machine:name" (null:
+  /// none known); looked up once per screen.
+  final _machineColors = <String, Color?>{};
+
+  // The color the profile's tile has: a pour-over recipe's own or
+  // placeholder color, a machine profile's accent color (else its
+  // placeholder from the ID), as the shot stored it if the profile is gone.
+  Color? _profileColor(Shot shot, BrewRecipeStore? recipes) {
+    final name = shot.profileName?.trim();
+    if (name == null || name.isEmpty) return null;
+    if (shot.machine == 'pourover') {
+      final r = recipes?.byName(name);
+      return r == null ? null : profileColor(r.accentColor, r.id);
+    }
+    final key = '${shot.machine}:$name';
+    if (_machineColors.containsKey(key)) {
+      return _machineColors[key] ?? _storedHex(shot.profileColor);
+    }
+    _machineColors[key] = null;
+    final db = context.read<AppDatabase>();
+    db.storedProfileByName(name, machine: shot.machine).then((p) {
+      if (p == null || !mounted) return;
+      try {
+        final json = jsonDecode(p.json);
+        if (json is! Map) return;
+        final profile = MachineProfile.fromJson(
+          Map<String, dynamic>.from(json),
+        );
+        setState(() => _machineColors[key] = profile.accentColor);
+      } on FormatException {
+        // A broken copy: the shot's color, if any.
+      }
+    });
+    return _storedHex(shot.profileColor);
+  }
+
+  static Color? _storedHex(String? hex) {
+    final value = hex == null
+        ? null
+        : int.tryParse(hex.replaceFirst('#', ''), radix: 16);
+    return value == null ? null : Color(0xFF000000 | value);
   }
 
   @override
@@ -132,7 +193,7 @@ class _DialInScreenState extends State<DialInScreen> {
           var sel = series.shots.indexWhere((s) => s.shot.id == _selectedId);
           if (sel < 0) sel = series.shots.length - 1;
           _measurePanel();
-          final photos = _photos(series);
+          final photos = _parts(series);
           return Stack(
             children: [
               ListView(
@@ -238,21 +299,32 @@ const _heroTextTop = 120.0;
 /// Profile image and bag photo, sharp, the one on the left running softly
 /// into the one on the right; fades into the tile at the bottom like
 /// the photo on the coffee screen.
+/// One side of the head: a photo, or a profile's plain color.
+class _HeroPart {
+  const _HeroPart.photo(File this.file) : color = null;
+  const _HeroPart.color(Color this.color) : file = null;
+
+  final File? file;
+  final Color? color;
+}
+
 class _HeroBackground extends StatelessWidget {
   const _HeroBackground({required this.photos});
 
-  final List<File> photos;
+  final List<_HeroPart> photos;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    Widget photo(File f) => Image.file(
-      f,
-      fit: BoxFit.cover,
-      cacheWidth: 800,
-      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-    );
-    Widget masked(File f, {required bool left}) => ShaderMask(
+    Widget photo(_HeroPart p) => p.file == null
+        ? ColoredBox(color: p.color!)
+        : Image.file(
+            p.file!,
+            fit: BoxFit.cover,
+            cacheWidth: 800,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          );
+    Widget masked(_HeroPart f, {required bool left}) => ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (r) => LinearGradient(
         begin: left ? Alignment.centerLeft : Alignment.centerRight,

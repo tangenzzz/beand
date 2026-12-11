@@ -491,6 +491,52 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('without a profile photo the head shows the profile\'s color', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(420, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late Bean b;
+      await tester.runAsync(() async {
+        b = await bag();
+        await db
+            .into(db.storedProfiles)
+            .insert(
+              StoredProfilesCompanion.insert(
+                id: 'p-1',
+                name: 'Slow Bloom',
+                json:
+                    '{"id": "p-1", "name": "Slow Bloom", '
+                    '"display": {"accentColor": "#3D7A6B"}}',
+                fetchedAt: day,
+              ),
+            );
+        await shot(b.id);
+        await shot(b.id, at: day.add(const Duration(minutes: 5)));
+      });
+      final key = (await tester.runAsync(() => loadDialIns(db, coffeeKey(b))))!
+          .single
+          .profileKey;
+      await tester.pumpWidget(
+        app(
+          DialInScreen(
+            coffeeKey: coffeeKey(b),
+            profileKey: key,
+            coffeeName: 'Kiambu',
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == const Color(0xFF3D7A6B),
+        ),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('the coffee screen shows Dial-in under the bags with shots', (
       tester,
     ) async {
