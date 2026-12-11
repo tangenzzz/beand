@@ -485,7 +485,7 @@ void main() {
     await addGear(tester, 'Brewer');
     await tester.enterText(find.byKey(const ValueKey('gear-model')), 'Orea Z1');
     expect(find.text('Melodrip'), findsOneWidget);
-    expect(find.byKey(const ValueKey('gear-distributorWeight')), findsNothing);
+    expect(find.text('Weight'), findsNWidgets(2));
     await tester.tap(find.byKey(const ValueKey('gear-distributor')));
     await tester.pumpAndSettle();
     await tester.enterText(

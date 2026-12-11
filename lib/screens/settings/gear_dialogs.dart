@@ -388,20 +388,10 @@ class _GearDialogState extends State<_GearDialog> {
           _DistributorCheck(
             value: _distributor,
             onChanged: (v) => setState(() => _distributor = v),
+            weight: _distributorWeight,
           ),
-          if (_distributor) ...[
-            SetupField(
-              key: const ValueKey('gear-distributorWeight'),
-              controller: _distributorWeight,
-              label: 'Distributor',
-              suffix: 'g',
-              numeric: true,
-            ),
-            _WeighRow(
-              controller: _distributorWeight,
-              hint: 'Weigh it as it goes on the coffee.',
-            ),
-          ],
+          if (_distributor)
+            _WeighRow(controller: _distributorWeight, compact: true),
         ],
         if (hasStock(type))
           SetupField(
@@ -568,10 +558,14 @@ class _ChainDialogState extends State<_ChainDialog> {
 // Below the brewer's weight: what to put on the scale, and taking the
 // weight from the connected Pour Over scale (Tare first, then put it on).
 class _WeighRow extends StatelessWidget {
-  const _WeighRow({required this.controller, required this.hint});
+  const _WeighRow({required this.controller, this.hint, this.compact = false});
 
   final TextEditingController controller;
-  final String hint;
+  final String? hint;
+
+  /// Only the scale's buttons, and nothing without a scale (the
+  /// distributor's line stays one line then).
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -579,15 +573,17 @@ class _WeighRow extends StatelessWidget {
     // Not every place that opens the dialog has a scale (tests).
     final scale = context.watch<BrewScale?>();
     final grams = scale != null && scale.isConnected ? scale.grams : null;
+    if (compact && grams == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            hint,
-            style: TextStyle(color: colors.textTertiary, fontSize: 12),
-          ),
+          if (hint case final String hint)
+            Text(
+              hint,
+              style: TextStyle(color: colors.textTertiary, fontSize: 12),
+            ),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -629,13 +625,18 @@ class _WeighRow extends StatelessWidget {
   }
 }
 
-// "Distributor" tick box under the brewer's weight, with "Melodrip ⓘ"
-// beside it (user 2026-12-11).
+// One line under the brewer's weight: "Distributor" tick box, "Melodrip ⓘ"
+// and the distributor's weight (user 2026-12-11).
 class _DistributorCheck extends StatelessWidget {
-  const _DistributorCheck({required this.value, required this.onChanged});
+  const _DistributorCheck({
+    required this.value,
+    required this.onChanged,
+    required this.weight,
+  });
 
   final bool value;
   final ValueChanged<bool> onChanged;
+  final TextEditingController weight;
 
   @override
   Widget build(BuildContext context) {
@@ -687,14 +688,37 @@ class _DistributorCheck extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 16),
-          Text(
-            'Melodrip',
-            style: TextStyle(color: colors.textTertiary, fontSize: 14),
+          // Gives way first with a large font: the line stays one line.
+          Flexible(
+            child: Text(
+              'Melodrip',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: colors.textTertiary, fontSize: 14),
+            ),
           ),
           const SizedBox(width: 4),
           const SettingsInfo(
             'Melodrip Z1 or Z1 MK2: lies on the coffee until the end. '
             'Auto waits for it before the water.',
+          ),
+          const Spacer(),
+          Text(
+            'Weight',
+            style: TextStyle(color: colors.textSecondary, fontSize: 14),
+          ),
+          const SizedBox(width: 8),
+          // Narrow: SetupField shows its label as the hint, here the dash
+          // of an empty value.
+          SizedBox(
+            width: 64,
+            child: SetupField(
+              key: const ValueKey('gear-distributorWeight'),
+              controller: weight,
+              label: '—',
+              suffix: 'g',
+              numeric: true,
+            ),
           ),
         ],
       ),
