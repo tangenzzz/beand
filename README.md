@@ -2,8 +2,9 @@
 
 **bean'd** is a free, open-source app for tracking coffee: espresso shots
 from [Meticulous](https://meticuloushome.com) and
-[GaggiMate](https://gaggimate.eu) machines, and pour-over brews with a
-Bluetooth scale. It keeps a local archive of every shot and bean,
+[GaggiMate](https://gaggimate.eu) machines, shots on any other espresso
+machine (with a Bluetooth scale and pressure sensor if you have them), and
+pour-over brews with a Bluetooth scale. It keeps a local archive of every shot and bean,
 independent of the machine, and can optionally sync between your own devices
 end-to-end encrypted over Nostr.
 
@@ -27,6 +28,9 @@ end-to-end encrypted over Nostr.
 
 - **Live shot view** for Meticulous and GaggiMate: pressure, flow, weight and
   temperature, preheat ETA, start/stop from the phone.
+- **Any espresso machine**: no smart machine needed. Start and stop the
+  shot in the app; a Bluetooth scale adds weight and flow, a pressure sensor
+  (Pressensor, Bookoo Espresso Monitor) the pressure curve.
 - **Shot history** that never disappears: shots are imported from the
   machine and kept locally, with filters, detail view, side-by-side compare,
   ratings and notes.
@@ -52,6 +56,7 @@ end-to-end encrypted over Nostr.
 | Meticulous | Socket.IO + REST over Wi-Fi, mDNS discovery |
 | GaggiMate | WebSocket over Wi-Fi, mDNS discovery |
 | Bluetooth scales | Bluetooth LE |
+| Pressure sensors (Pressensor, Bookoo Espresso Monitor) | Bluetooth LE |
 
 Android is the main platform. iOS builds from the same code but has not been
 tested yet.
