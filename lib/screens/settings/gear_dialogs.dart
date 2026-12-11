@@ -699,8 +699,8 @@ class _DistributorCheck extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           const SettingsInfo(
-            'Melodrip Z1 or Z1 MK2: lies on the coffee until the end. '
-            'Auto waits for it before the water.',
+            'Weight of the Melodrip Z1 or Z1 MK2. '
+            'Auto will wait for it before the first pour.',
           ),
           const Spacer(),
           Text(
