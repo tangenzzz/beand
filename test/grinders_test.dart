@@ -510,6 +510,38 @@ void main() {
     expect(unticked.specs[Gear.distributorWeightKey], 42.5);
   });
 
+  testWidgets('My Coffee Desk: the Melodrip is weighed into its own field', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final gear = GearStore.inMemory();
+    final scale = SimulatedScale();
+    await scale.connect();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<BrewScale>.value(
+        value: scale,
+        child: mySetup(gear),
+      ),
+    );
+    await addGear(tester, 'Brewer');
+    await tester.enterText(find.byKey(const ValueKey('gear-model')), 'Orea Z1');
+    await tester.enterText(find.byKey(const ValueKey('gear-weight')), '120');
+    await tester.tap(find.byKey(const ValueKey('gear-distributor')));
+    await tester.pumpAndSettle();
+    expect(find.text('Use 0.0 g'), findsOneWidget, reason: 'brewer');
+    expect(find.text('Use 0.0 g for Melodrip'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('weigh-distributor')));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final z1 = gear.ofType(GearType.brewer).single;
+    expect(z1.specs['weight'], 120);
+    expect(z1.specs[Gear.distributorWeightKey], 0);
+    await scale.disconnect();
+  });
+
   testWidgets('My Setup: add a water recipe', (tester) async {
     tester.view.physicalSize = const Size(800, 1800);
     tester.view.devicePixelRatio = 1;

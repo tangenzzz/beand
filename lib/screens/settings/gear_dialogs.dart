@@ -398,7 +398,13 @@ class _GearDialogState extends State<_GearDialog> {
             weight: _distributorWeight,
           ),
           if (_distributor)
-            _WeighRow(controller: _distributorWeight, compact: true),
+            _WeighRow(
+              controller: _distributorWeight,
+              compact: true,
+              useKey: const ValueKey('weigh-distributor'),
+              // Two rows of the same buttons: this one says where it goes.
+              useFor: 'Melodrip',
+            ),
         ],
         if (hasStock(type))
           SetupField(
@@ -565,9 +571,19 @@ class _ChainDialogState extends State<_ChainDialog> {
 // Below the brewer's weight: what to put on the scale, and taking the
 // weight from the connected Pour Over scale (Tare first, then put it on).
 class _WeighRow extends StatelessWidget {
-  const _WeighRow({required this.controller, this.hint, this.compact = false});
+  const _WeighRow({
+    required this.controller,
+    this.hint,
+    this.compact = false,
+    this.useKey,
+    this.useFor,
+  });
 
   final TextEditingController controller;
+  final Key? useKey;
+
+  /// Named on the button ("Use 42.5 g for Melodrip").
+  final String? useFor;
   final String? hint;
 
   /// Only the scale's buttons, and nothing without a scale (the
@@ -608,6 +624,7 @@ class _WeighRow extends StatelessWidget {
                   ),
                 ),
                 TextButton(
+                  key: useKey,
                   onPressed: () {
                     final g = (grams * 10).roundToDouble() / 10;
                     final text = g % 1 == 0
@@ -619,7 +636,9 @@ class _WeighRow extends StatelessWidget {
                     );
                   },
                   child: Text(
-                    'Use ${grams.toStringAsFixed(1)} g',
+                    useFor == null
+                        ? 'Use ${grams.toStringAsFixed(1)} g'
+                        : 'Use ${grams.toStringAsFixed(1)} g for $useFor',
                     style: TextStyle(color: colors.accent, fontSize: 13),
                   ),
                 ),
