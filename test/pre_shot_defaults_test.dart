@@ -600,6 +600,89 @@ void main() {
     await db.close();
   });
 
+  testWidgets('Pre Shot: with no profile picked in the app, the one loaded '
+      'on the machine brings its coffee and dose, also for a bean picked by '
+      'hand', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final db = AppDatabase(NativeDatabase.memory());
+    await tester.runAsync(() async {
+      final kiambu = await db.insertBean(BeansCompanion.insert(name: 'Kiambu'));
+      final guji = await db.insertBean(BeansCompanion.insert(name: 'Guji'));
+      await insertShot(
+        db,
+        at: DateTime(2026, 12, 10),
+        profile: 'Classic',
+        beanId: guji.id,
+        dose: 17.5,
+        grind: '3.0',
+      );
+      await insertShot(
+        db,
+        at: DateTime(2026, 12, 12),
+        profile: 'Classic',
+        beanId: kiambu.id,
+        dose: 20,
+        grind: '5.5',
+      );
+    });
+    // Nothing picked in the app; the machine has Classic loaded (idle).
+    final setup = ShotSetup.inMemory();
+    final service = FakeService()
+      ..setPhase('idle', profileId: 'p2', profileName: 'Classic');
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<AppDatabase>.value(value: db),
+          ChangeNotifierProvider<AppSettings>.value(value: AppSettings()),
+          ChangeNotifierProvider<ShotSetup>.value(value: setup),
+          ChangeNotifierProvider<MeticulousSocketService>.value(value: service),
+          ChangeNotifierProvider<EspressoMachine>.value(value: service),
+          ChangeNotifierProvider<GaggiMateService>.value(
+            value: offlineGaggiMate(),
+          ),
+          ChangeNotifierProvider<LiveShotService>.value(
+            value: MeticulousLiveShotService(service)..start(),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: PreShotCard()),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pump();
+
+    expect(setup.profileName, 'Classic');
+    expect(find.text('Kiambu'), findsOneWidget);
+    expect(find.text('20 g'), findsOneWidget);
+
+    // Another coffee by hand: its own last dose with Classic.
+    await tester.tap(find.text('Kiambu'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Guji').last);
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    expect(find.text('17.5 g'), findsOneWidget);
+    expect(find.text('3.0'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+    await db.close();
+  });
+
   testWidgets('Pre Shot: a profile change brings back its last coffee with '
       'that combination\'s dose/grind; an empty bag still gives its values', (
     tester,

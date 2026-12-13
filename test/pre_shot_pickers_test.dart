@@ -161,17 +161,20 @@ void main() {
     expect(find.text('Guji'), findsOneWidget);
     expect(find.text('Select bean'), findsNothing);
 
-    // Without a selection the row shows the profile loaded on the machine.
+    // Without a selection the profile loaded on the machine is taken over
+    // (user 2026-12-13); it stays when the machine reports none.
     expect(find.text('Select profile'), findsOneWidget);
     service.setActive('p1', 'Soup');
+    await tester.pump();
     await tester.pump();
     expect(find.text('Soup'), findsOneWidget);
     service.setActive('', '');
     await tester.pump();
+    expect(find.text('Soup'), findsOneWidget);
 
     // Expand profile, selection only calls hoverProfile; its "+" adds a
     // profile.
-    await tester.tap(find.text('Select profile'));
+    await tester.tap(find.text('Soup'));
     // Let the list fold out before tapping into it.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

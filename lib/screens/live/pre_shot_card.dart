@@ -594,9 +594,17 @@ class _PreShotCardState extends State<PreShotCard>
   // applies — not whatever was last picked in the app. Only once the
   // profile is locked in: before that the machine merely shows its last
   // loaded profile, and a pick in the app (only highlighted, not loaded)
-  // must not be overwritten by it.
+  // must not be overwritten by it. With nothing picked in the app the
+  // card showed the loaded profile's name but searched with none, so its
+  // coffee and dose never came, not even for a bean picked by hand (user
+  // 2026-12-13): then the loaded profile is taken over right away.
   void _adoptMachineProfileIfStarted(String id, String name, bool locked) {
-    if (!locked || id.isEmpty || name.isEmpty || id == _selectedProfileId) {
+    final nothingPicked =
+        _selectedProfileId == null && _selectedProfileName == null;
+    if (!(locked || nothingPicked) ||
+        id.isEmpty ||
+        name.isEmpty ||
+        id == _selectedProfileId) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
