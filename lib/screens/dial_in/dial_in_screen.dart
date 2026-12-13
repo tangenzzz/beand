@@ -391,9 +391,11 @@ class _Head extends StatelessWidget {
       children: [
         Text(
           dialInTitle(series).toUpperCase(),
+          // Bold and a point larger (user 2026-12-13).
           style: TextStyle(
             color: colors.accent,
-            fontSize: 11,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
             letterSpacing: 0.6,
             shadows: shadow,
           ),
