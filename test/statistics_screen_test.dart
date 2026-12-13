@@ -164,6 +164,7 @@ void main() {
     await tester.tap(find.text('Kenya').first);
     await tester.pumpAndSettle();
 
+    expect(find.byKey(ValueKey('stat-bag-arrow-$bagId')), findsOneWidget);
     await tester.tap(find.byKey(ValueKey('stat-bag-$bagId')));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
@@ -256,6 +257,7 @@ void main() {
     expect(find.text('Shelf'), findsNothing);
 
     // A waiting bag opens too.
+    expect(find.byKey(ValueKey('stat-bag-arrow-$frozenId')), findsOneWidget);
     await tester.tap(find.byKey(ValueKey('stat-bag-$frozenId')));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),

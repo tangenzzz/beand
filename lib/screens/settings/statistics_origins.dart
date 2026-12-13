@@ -762,6 +762,17 @@ Widget _lineRow(
             color: star ? colors.star : colors.textSecondary,
           ),
         ),
+        // A bag opens the bean: a small arrow says so (user 2026-12-13).
+        if (bagId != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Icon(
+              Icons.chevron_right,
+              key: ValueKey('stat-bag-arrow-$bagId'),
+              size: 16,
+              color: colors.textTertiary,
+            ),
+          ),
       ],
     ),
   );
