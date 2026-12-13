@@ -181,6 +181,92 @@ void main() {
     await tester.pump(Duration.zero);
   });
 
+  testWidgets('bags not brewed yet show grey in the countries and sheets', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    late int frozenId;
+    await tester.runAsync(() async {
+      final kiambu = await db.insertBean(
+        BeansCompanion.insert(name: 'Kiambu AA', country: const Value('Kenya')),
+      );
+      await db.insertBean(
+        BeansCompanion.insert(
+          name: 'Esmeralda',
+          country: const Value('Panama'),
+          openedAt: Value(DateTime.now()),
+        ),
+      );
+      frozenId = (await db.insertBean(
+        BeansCompanion.insert(
+          name: 'Janson',
+          country: const Value('Panama'),
+          frozenDate: Value(DateTime.now()),
+        ),
+      )).id;
+      // Closed and not frozen: stays out.
+      await db.insertBean(
+        BeansCompanion.insert(name: 'Shelf', country: const Value('Panama')),
+      );
+      await db.insertShotWithReadings(
+        ShotsCompanion.insert(
+          timestamp: DateTime.now().subtract(const Duration(hours: 1)),
+          machine: const Value('meticulous'),
+          beanId: Value(kiambu.id),
+          doseGrams: const Value(18),
+        ),
+        [],
+      );
+    });
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<AppDatabase>.value(value: db),
+          ChangeNotifierProvider<AppSettings>.value(value: AppSettings()),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: const StatisticsScreen(),
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Beans').first);
+    await tester.pump();
+
+    // Panama is listed under "Mine", grey, but not unlocked.
+    expect(find.text('not brewed yet'), findsOneWidget);
+    await tester.tap(find.text('Panama').first);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('first cup unlocks', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Esmeralda'), findsOneWidget);
+    expect(find.text('Janson'), findsOneWidget);
+    expect(find.text('Shelf'), findsNothing);
+
+    // A waiting bag opens too.
+    await tester.tap(find.byKey(ValueKey('stat-bag-$frozenId')));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BeanFormScreen), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
+
   testWidgets('the chosen period survives an app restart', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final db = AppDatabase(NativeDatabase.memory());

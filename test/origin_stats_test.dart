@@ -52,6 +52,60 @@ void main() {
     expect([for (final b in o.unknownOrigin) b.name], ['Mystery']);
   });
 
+  test('two beans of unknown origin sort by name', () {
+    final o = OriginStats.compute(
+      StatisticsData(
+        [shot(4, 3), shot(6, 4)],
+        {
+          4: const StatBean(id: 4, name: 'Mystery', country: 'Atlantis'),
+          6: const StatBean(id: 6, name: 'Enigma', country: ''),
+        },
+      ),
+    );
+    expect([for (final b in o.unknownOrigin) b.name], ['Enigma', 'Mystery']);
+  });
+
+  test('bags not brewed yet: open or frozen ones wait in the sheets, '
+      'unlocking nothing; closed or emptied ones stay out', () {
+    final o = OriginStats.compute(
+      StatisticsData(
+        [shot(1, 2)],
+        {
+          1: const StatBean(id: 1, name: 'Kiambu', country: 'Kenya'),
+          7: StatBean(
+            id: 7,
+            name: 'Open Kenya',
+            country: 'Kenya',
+            variety: 'SL28',
+            openedAt: now,
+          ),
+          8: StatBean(
+            id: 8,
+            name: 'Frozen Panama',
+            country: 'Panama',
+            frozenDate: now,
+          ),
+          9: const StatBean(id: 9, name: 'Closed Panama', country: 'Panama'),
+          10: StatBean(
+            id: 10,
+            name: 'Empty Panama',
+            country: 'Panama',
+            openedAt: now,
+            emptiedAt: now,
+          ),
+        },
+      ),
+    );
+    expect(o.countries.keys, ['KE'], reason: 'waiting bags unlock nothing');
+    expect(o.countries['KE']!.beans.map((b) => b.name), ['Kiambu']);
+    expect(o.waitingByCountry['KE']!.map((b) => b.name), ['Open Kenya']);
+    expect(o.waitingByCountry['KE']!.single.id, 7);
+    expect(o.waitingByCountry['PA']!.map((b) => b.name), ['Frozen Panama']);
+    expect(o.waitingByVariety.values.expand((l) => l).map((b) => b.name), [
+      'Open Kenya',
+    ]);
+  });
+
   test('the period only highlights, it never removes', () {
     final o = OriginStats.compute(
       data,

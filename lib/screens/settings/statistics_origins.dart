@@ -71,9 +71,16 @@ class _CountriesBlockState extends State<_CountriesBlock> {
             onChanged: (v) => setState(() => _all = v ?? false),
           ),
           const SizedBox(height: 4),
-          if (!_all)
-            for (final c in tried) _countryRow(context, c.country, c)
-          else
+          if (!_all) ...[
+            for (final c in tried) _countryRow(context, c.country, c),
+            // Only bags not brewed yet: grey at the end.
+            for (final c in CoffeeCountries.all.where(
+              (c) =>
+                  !o.countries.containsKey(c.code) &&
+                  o.waitingByCountry.containsKey(c.code),
+            ))
+              _countryRow(context, c, null),
+          ] else
             for (final region in CoffeeRegion.values) ...[
               _SubHead(
                 region.label,
@@ -139,6 +146,12 @@ class _CountriesBlockState extends State<_CountriesBlock> {
                 ),
               ),
             ),
+            if (s == null &&
+                widget.origins.waitingByCountry.containsKey(c.code))
+              Text(
+                'not brewed yet',
+                style: TextStyle(fontSize: 12, color: colors.textTertiary),
+              ),
             if (s != null) ...[
               Text(
                 '${s.beans.length} ${s.beans.length == 1 ? 'bean' : 'beans'}',
@@ -531,6 +544,7 @@ class _CountrySheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final s = origins.countries[country.code];
+    final waiting = origins.waitingByCountry[country.code];
     final regions = CoffeeRegions.ofCountry(country.code);
     final profile = CoffeeCountryProfiles.byCode[country.code];
     return ListView(
@@ -559,6 +573,12 @@ class _CountrySheet extends StatelessWidget {
             ('${s.shots}', 'shots'),
             (s.bestRating == null ? '–' : '${s.bestRating}★', 'best'),
             (s.firstCup == null ? '–' : _monthYear(s.firstCup!), 'first cup'),
+          ])
+        else if (waiting != null && waiting.isNotEmpty)
+          _Hint([
+            const TextSpan(text: 'The first cup unlocks '),
+            _bold(country.name),
+            const TextSpan(text: '.'),
           ])
         else
           _Hint([
@@ -614,6 +634,7 @@ class _CountrySheet extends StatelessWidget {
           const _SubHead('Beans'),
           ..._beanList(context, s.beans),
         ],
+        ..._waitingList(context, waiting),
       ],
     );
   }
@@ -650,6 +671,22 @@ class _SheetTitle extends StatelessWidget {
       ),
     ],
   );
+}
+
+// Bags you have but not brewed yet (open or frozen), grey under the beans:
+// they unlock nothing until the first cup (user 2026-12-13).
+List<Widget> _waitingList(BuildContext context, List<OriginBean>? bags) {
+  if (bags == null || bags.isEmpty) return const [];
+  String label(OriginBean b) {
+    final roaster = b.roaster?.trim() ?? '';
+    return roaster.isEmpty ? b.name : '$roaster · ${b.name}';
+  }
+
+  return [
+    const _SubHead('Not brewed yet'),
+    for (final b in bags)
+      _lineRow(context, label(b), '', vertical: 4, bagId: b.id, dim: true),
+  ];
 }
 
 // Beans as in the Beans tab: the roaster in the accent, its beans below in
@@ -702,6 +739,7 @@ Widget _lineRow(
   bool star = false,
   double vertical = 6,
   int? bagId,
+  bool dim = false,
 }) {
   final colors = context.colors;
   final row = Padding(
@@ -711,7 +749,10 @@ Widget _lineRow(
         Expanded(
           child: Text(
             left,
-            style: TextStyle(fontSize: 14, color: colors.textPrimary),
+            style: TextStyle(
+              fontSize: 14,
+              color: dim ? colors.textTertiary : colors.textPrimary,
+            ),
           ),
         ),
         Text(
@@ -1422,6 +1463,7 @@ Future<void> _showVarietySheet(
             const _SubHead('Beans'),
             ..._beanList(context, stat.beans),
           ],
+          ..._waitingList(context, origins.waitingByVariety[v.id]),
           if (v.wcr != null) ...[
             const SizedBox(height: 12),
             Text(

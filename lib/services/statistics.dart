@@ -109,6 +109,7 @@ class StatBean {
     this.openedAt,
     this.emptiedAt,
     this.createdAt,
+    this.frozenDate,
   });
 
   final int id;
@@ -122,6 +123,9 @@ class StatBean {
   final double? weightGrams;
   final DateTime? openedAt;
   final DateTime? emptiedAt;
+
+  /// In the freezer since (null when not frozen now).
+  final DateTime? frozenDate;
 
   /// When the bag was added to the app — the closest thing to a purchase
   /// date the app has.
@@ -187,6 +191,7 @@ class StatisticsData {
                 b.openedAt,
                 b.emptiedAt,
                 b.createdAt,
+                b.frozenDate,
               ])
               ..where(b.deleted.equals(false)))
             .get();
@@ -235,6 +240,7 @@ class StatisticsData {
             openedAt: r.read(b.openedAt),
             emptiedAt: r.read(b.emptiedAt),
             createdAt: r.read(b.createdAt)!,
+            frozenDate: r.read(b.frozenDate),
           ),
       },
     );

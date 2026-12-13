@@ -52,7 +52,21 @@ class VarietyStat {
 }
 
 class OriginStats {
-  OriginStats._(this.countries, this.varieties, this.unknownOrigin);
+  OriginStats._(
+    this.countries,
+    this.varieties,
+    this.unknownOrigin, {
+    this.waitingByCountry = const {},
+    this.waitingByVariety = const {},
+  });
+
+  /// Bags you have but not brewed yet — open, or closed in the freezer —
+  /// by country code. Shown grey in the sheets; they unlock nothing (user
+  /// 2026-12-13).
+  final Map<String, List<OriginBean>> waitingByCountry;
+
+  /// The same by variety id.
+  final Map<String, List<OriginBean>> waitingByVariety;
 
   /// Every country you have brewed a bean from, by ISO code.
   final Map<String, CountryStat> countries;
@@ -123,14 +137,47 @@ class OriginStats {
         stat.inPeriod |= recent;
       }
     }
+    final waitingByCountry = <String, List<OriginBean>>{};
+    final waitingByVariety = <String, List<OriginBean>>{};
+    for (final bean in data.beans.values) {
+      if (byBean.containsKey(bean.id) || bean.emptiedAt != null) continue;
+      if (bean.openedAt == null && bean.frozenDate == null) continue;
+      final entry = OriginBean(
+        bean.name,
+        null,
+        roaster: bean.roaster,
+        id: bean.id,
+      );
+      for (final c in CoffeeRegions.forBean(
+        bean.country,
+        bean.region,
+      ).countries) {
+        (waitingByCountry[c.code] ??= []).add(entry);
+      }
+      for (final v in CoffeeVarieties.matchAll(bean.variety)) {
+        (waitingByVariety[v.id] ??= []).add(entry);
+      }
+    }
     for (final c in countries.values) {
       c.beans.sort(_byRating);
     }
     for (final v in varieties.values) {
       v.beans.sort(_byRating);
     }
-    unknown.sort();
-    return OriginStats._(countries, varieties, unknown);
+    unknown.sort((a, b) => a.name.compareTo(b.name));
+    for (final list in [
+      ...waitingByCountry.values,
+      ...waitingByVariety.values,
+    ]) {
+      list.sort((a, b) => a.name.compareTo(b.name));
+    }
+    return OriginStats._(
+      countries,
+      varieties,
+      unknown,
+      waitingByCountry: waitingByCountry,
+      waitingByVariety: waitingByVariety,
+    );
   }
 
   static int? _max(int? a, int? b) =>
