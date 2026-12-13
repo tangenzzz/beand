@@ -14,17 +14,8 @@ import 'statistics.dart';
 
 /// A bean as it appears in a country or variety sheet.
 class OriginBean {
-  const OriginBean(
-    this.name,
-    this.bestRating, {
-    this.roaster,
-    this.id,
-    this.lastBrewed,
-  });
+  const OriginBean(this.name, this.bestRating, {this.roaster, this.id});
   final String name;
-
-  /// Its latest shot or brew; null for a bag not brewed yet.
-  final DateTime? lastBrewed;
 
   /// The bag's id: tapping it in a sheet opens the bean.
   final int? id;
@@ -42,17 +33,6 @@ class CountryStat {
   int shots = 0;
   int? bestRating;
   DateTime? firstCup;
-
-  /// The [n] beans brewed most recently, newest first (country list,
-  /// user 2026-12-13).
-  List<OriginBean> latestBeans([int n = 5]) =>
-      ([...beans]..sort(
-            (a, b) => (b.lastBrewed ?? DateTime(0)).compareTo(
-              a.lastBrewed ?? DateTime(0),
-            ),
-          ))
-          .take(n)
-          .toList();
 
   /// Beans per region id of this country.
   final regionBeans = <String, int>{};
@@ -112,13 +92,12 @@ class OriginStats {
       final bean = data.beans[beanId];
       if (bean == null) continue;
       int? best;
-      DateTime? first, last;
+      DateTime? first;
       var recent = false;
       for (final s in shots) {
         final r = s.rating;
         if (r != null && r > 0) best = best == null ? r : math.max(best, r);
         if (first == null || s.time.isBefore(first)) first = s.time;
-        if (last == null || s.time.isAfter(last)) last = s.time;
         if (periodStart == null || !s.time.isBefore(periodStart)) {
           recent = true;
         }
@@ -130,7 +109,6 @@ class OriginStats {
         best,
         roaster: bean.roaster,
         id: beanId,
-        lastBrewed: last,
       );
 
       if (origin.countries.isEmpty) {

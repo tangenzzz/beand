@@ -96,16 +96,16 @@ void main() {
     expect(find.text('BAGS'), findsNothing);
     expect(find.text('VARIETIES'), findsOneWidget);
 
-    // The counter says what it counts; the country lists its beans, each
-    // opening it.
+    // The counter says what it counts.
     expect(find.textContaining('unlocked', findRichText: true), findsOneWidget);
     expect(
       find.text('Drink more coffee to unlock more countries'),
       findsOneWidget,
     );
+    // No beans listed under the countries (user 2026-12-13).
     expect(
-      find.byWidgetPredicate((w) => '${w.key}'.contains('country-bean-KE-')),
-      findsOneWidget,
+      find.byWidgetPredicate((w) => '${w.key}'.contains('country-bean-')),
+      findsNothing,
     );
 
     // Countries and varieties carry the same small arrow as the bags.
