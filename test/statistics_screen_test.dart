@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:beand/database/database.dart';
+import 'package:beand/screens/beans/bean_form_screen.dart';
 import 'package:beand/screens/settings/statistics_screen.dart';
 import 'package:beand/models/gear.dart';
 import 'package:beand/services/app_settings.dart';
@@ -110,6 +111,74 @@ void main() {
     await tester.pump();
     expect(find.text('Classic'), findsOneWidget);
     expect(find.text('Turbo'), findsOneWidget);
+  });
+
+  testWidgets('a bag in a country sheet opens the bean, back returns', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    late int bagId;
+    await tester.runAsync(() async {
+      final bean = await db.insertBean(
+        BeansCompanion.insert(
+          name: 'Kiambu AA',
+          roaster: const Value('Square Mile'),
+          country: const Value('Kenya'),
+        ),
+      );
+      bagId = bean.id;
+      await db.insertShotWithReadings(
+        ShotsCompanion.insert(
+          timestamp: DateTime.now().subtract(const Duration(hours: 1)),
+          machine: const Value('meticulous'),
+          beanId: Value(bean.id),
+          doseGrams: const Value(18),
+        ),
+        [],
+      );
+    });
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<AppDatabase>.value(value: db),
+          ChangeNotifierProvider<AppSettings>.value(value: AppSettings()),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: const StatisticsScreen(),
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Beans').first);
+    await tester.pump();
+    await tester.tap(find.text('Kenya').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(ValueKey('stat-bag-$bagId')));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BeanFormScreen), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(BeanFormScreen), findsNothing);
+    expect(find.text('SQUARE MILE'), findsOneWidget, reason: 'sheet again');
+    expect(find.byType(StatisticsScreen), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
   });
 
   testWidgets('the chosen period survives an app restart', (tester) async {

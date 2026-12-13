@@ -14,8 +14,11 @@ import 'statistics.dart';
 
 /// A bean as it appears in a country or variety sheet.
 class OriginBean {
-  const OriginBean(this.name, this.bestRating, {this.roaster});
+  const OriginBean(this.name, this.bestRating, {this.roaster, this.id});
   final String name;
+
+  /// The bag's id: tapping it in a sheet opens the bean.
+  final int? id;
   final String? roaster;
 
   /// Best star rating of its shots, null without a rated shot.
@@ -58,7 +61,7 @@ class OriginStats {
   final Map<String, VarietyStat> varieties;
 
   /// Brewed beans whose country could not be recognised.
-  final List<String> unknownOrigin;
+  final List<OriginBean> unknownOrigin;
 
   static OriginStats compute(StatisticsData data, {DateTime? periodStart}) {
     // Shots per bean, all time.
@@ -69,7 +72,7 @@ class OriginStats {
 
     final countries = <String, CountryStat>{};
     final varieties = <String, VarietyStat>{};
-    final unknown = <String>[];
+    final unknown = <OriginBean>[];
 
     for (final MapEntry(key: beanId, value: shots) in byBean.entries) {
       final bean = data.beans[beanId];
@@ -87,10 +90,15 @@ class OriginStats {
       }
       final origin = CoffeeRegions.forBean(bean.country, bean.region);
       final kinds = CoffeeVarieties.matchAll(bean.variety);
-      final entry = OriginBean(bean.name, best, roaster: bean.roaster);
+      final entry = OriginBean(
+        bean.name,
+        best,
+        roaster: bean.roaster,
+        id: beanId,
+      );
 
       if (origin.countries.isEmpty) {
-        unknown.add(bean.name);
+        unknown.add(entry);
       }
       for (final c in origin.countries) {
         final stat = countries[c.code] ??= CountryStat(c);

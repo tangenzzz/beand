@@ -21,6 +21,7 @@ import '../../services/statistics.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/underline_select.dart';
 import '../../widgets/world_geo.dart';
+import '../beans/bean_form_screen.dart';
 import '../history/history_logic.dart';
 import 'my_coffee_desk_screen.dart' show GearIcon;
 import 'settings_widgets.dart';

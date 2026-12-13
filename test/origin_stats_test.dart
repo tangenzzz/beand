@@ -49,7 +49,7 @@ void main() {
     expect(o.countries['ET']!.shots, 3);
     expect(o.countries['ET']!.bestRating, 5);
     expect(o.countries['ET']!.regionBeans, {'et-guji': 1});
-    expect(o.unknownOrigin, ['Mystery']);
+    expect([for (final b in o.unknownOrigin) b.name], ['Mystery']);
   });
 
   test('the period only highlights, it never removes', () {

@@ -687,20 +687,24 @@ List<Widget> _beanList(BuildContext context, List<OriginBean> beans) {
           star: true,
           // Tight under its roaster, so the two read as one entry.
           vertical: 2,
+          bagId: b.id,
         ),
     ],
   ];
 }
 
+// [bagId]: a bag — tapping the row opens it (bean detail); back leads to
+// the statistics again (user 2026-12-13).
 Widget _lineRow(
   BuildContext context,
   String left,
   String right, {
   bool star = false,
   double vertical = 6,
+  int? bagId,
 }) {
   final colors = context.colors;
-  return Padding(
+  final row = Padding(
     padding: EdgeInsets.symmetric(vertical: vertical),
     child: Row(
       children: [
@@ -720,6 +724,21 @@ Widget _lineRow(
       ],
     ),
   );
+  if (bagId == null) return row;
+  return InkWell(
+    key: ValueKey('stat-bag-$bagId'),
+    onTap: () => _openBag(context, bagId),
+    child: row,
+  );
+}
+
+// Pushed on the settings navigator, above the sheet: back returns to it.
+Future<void> _openBag(BuildContext context, int id) async {
+  final bean = await context.read<AppDatabase>().beanById(id);
+  if (bean == null || !context.mounted) return;
+  await Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => BeanFormScreen(bean: bean)));
 }
 
 class _Underlined extends StatelessWidget {
@@ -1100,7 +1119,7 @@ class _MiniMapPainter extends CustomPainter {
       old.geo != geo || old.country != country || old.colors != colors;
 }
 
-Future<void> _showUnknownSheet(BuildContext context, List<String> beans) =>
+Future<void> _showUnknownSheet(BuildContext context, List<OriginBean> beans) =>
     showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
@@ -1122,7 +1141,7 @@ Future<void> _showUnknownSheet(BuildContext context, List<String> beans) =>
             'the app knows. Add it in the bean to count it.',
           ),
           const SizedBox(height: 8),
-          for (final b in beans) _lineRow(context, b, ''),
+          for (final b in beans) _lineRow(context, b.name, '', bagId: b.id),
         ],
       ),
     );
