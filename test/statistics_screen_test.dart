@@ -28,6 +28,7 @@ void main() {
           name: 'Kiambu AA',
           roaster: const Value('Square Mile'),
           country: const Value('Kenya'),
+          variety: const Value('SL28'),
           processing: const Value('Washed'),
         ),
       );
@@ -94,6 +95,13 @@ void main() {
     expect(find.textContaining('Next to try'), findsNothing);
     expect(find.text('BAGS'), findsNothing);
     expect(find.text('VARIETIES'), findsOneWidget);
+
+    // Countries and varieties carry the same small arrow as the bags.
+    expect(find.byKey(const ValueKey('country-arrow-KE')), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => '${w.key}'.contains('variety-arrow-')),
+      findsWidgets,
+    );
 
     // A country opens its sheet with the unlocked profile.
     await tester.tap(find.text('Kenya').first);

@@ -166,6 +166,7 @@ class _CountriesBlockState extends State<_CountriesBlock> {
                 ),
               ),
             ],
+            _TapArrow(key: ValueKey('country-arrow-${c.code}')),
           ],
         ),
       ),
@@ -763,16 +764,7 @@ Widget _lineRow(
           ),
         ),
         // A bag opens the bean: a small arrow says so (user 2026-12-13).
-        if (bagId != null)
-          Padding(
-            padding: const EdgeInsets.only(left: 4),
-            child: Icon(
-              Icons.chevron_right,
-              key: ValueKey('stat-bag-arrow-$bagId'),
-              size: 16,
-              color: colors.textTertiary,
-            ),
-          ),
+        if (bagId != null) _TapArrow(key: ValueKey('stat-bag-arrow-$bagId')),
       ],
     ),
   );
@@ -781,6 +773,22 @@ Widget _lineRow(
     key: ValueKey('stat-bag-$bagId'),
     onTap: () => _openBag(context, bagId),
     child: row,
+  );
+}
+
+// Small grey arrow at the end of a row that opens something — a page or a
+// sheet alike (user 2026-12-13).
+class _TapArrow extends StatelessWidget {
+  const _TapArrow({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 4),
+    child: Icon(
+      Icons.chevron_right,
+      size: 16,
+      color: context.colors.textTertiary,
+    ),
   );
 }
 
@@ -1386,6 +1394,7 @@ class _VarietiesBlockState extends State<_VarietiesBlock> {
                       ),
                     ),
                   ),
+                _TapArrow(key: ValueKey('variety-arrow-${v.id}')),
               ],
             ),
           ),
