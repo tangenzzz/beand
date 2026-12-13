@@ -319,6 +319,59 @@ void main() {
 
     tearDown(() => db.close());
 
+    group('scale held by My Coffee Desk', () {
+      // A server on the scale, steady long enough for the first step.
+      var t = DateTime(2026, 12, 13, 8);
+      Future<void> putOn(double g) async {
+        for (var i = 0; i < 15; i++) {
+          t = t.add(const Duration(milliseconds: 100));
+          scale.send(g, t);
+        }
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        scale.send(0, DateTime(2026, 12, 13, 8));
+        service.setAuto(true);
+        service.setPrepVisible(true);
+        expect(service.prepActive, isTrue);
+      });
+
+      test('Auto does not tare while the desk weighs', () async {
+        final desk = Object();
+        service.holdScale(desk);
+        await putOn(320);
+        expect(scale.tares, 0);
+        expect(service.prep.serverG, isNull);
+        expect(service.stage, ShotStage.idle);
+      });
+
+      test('after the desk the steps start over and run again', () async {
+        final desk = Object();
+        service.holdScale(desk);
+        await putOn(320);
+        service.releaseScale(desk);
+        await Future<void>.delayed(Duration.zero);
+        expect(service.prep.serverG, isNull);
+        // Brewer off the scale, then the server on.
+        await putOn(0);
+        await putOn(320);
+        expect(scale.tares, 1);
+        expect(service.prep.serverG, isNotNull);
+      });
+
+      test('two holders: Auto waits for both', () async {
+        final desk = Object(), dialog = Object();
+        service.holdScale(desk);
+        service.holdScale(dialog);
+        service.releaseScale(dialog);
+        await Future<void>.delayed(Duration.zero);
+        await putOn(320);
+        expect(scale.tares, 0);
+      });
+    });
+
     test('cannot start without a connected scale', () async {
       scale.connection = ScaleConnection.disconnected;
       scale.notifyListeners();

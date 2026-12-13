@@ -327,6 +327,51 @@ class PourOverBrewService extends LiveShotService {
     _syncPrep();
   }
 
+  // ---- Scale lent to another screen ----
+  //
+  // My Coffee Desk weighs a brewer on the same scale (Tare, then put it on).
+  // Auto must keep out of it meanwhile: no steps, no tare, no brew started
+  // by the weight (user 2026-12-13). The Pour Over view stays mounted under
+  // the settings, so its visibility alone does not cover this.
+  final Set<Object> _scaleHolds = {};
+  double? _gramsAtHold;
+
+  /// The scale is in use elsewhere ([owner] until [releaseScale]).
+  bool get scaleHeld => _scaleHolds.isNotEmpty;
+
+  void holdScale(Object owner) {
+    if (_scaleHolds.isEmpty) {
+      _gramsAtHold = scale.isConnected ? scale.grams : null;
+    }
+    if (_scaleHolds.add(owner)) _syncPrep();
+  }
+
+  void releaseScale(Object owner) {
+    if (!_scaleHolds.remove(owner) || _scaleHolds.isNotEmpty) return;
+    // Called from a dispose: listeners must not rebuild while the tree is
+    // locked.
+    scheduleMicrotask(_afterRelease);
+  }
+
+  void _afterRelease() {
+    if (_disposed || _scaleHolds.isNotEmpty) return;
+    // Something was put on, taken off or tared meanwhile: what the steps
+    // weighed no longer fits the scale, so they start over.
+    final before = _gramsAtHold;
+    final now = scale.isConnected ? scale.grams : null;
+    final moved =
+        before == null ||
+        now == null ||
+        (now - before).abs() > PourOverSetup.brewerMinLoad;
+    if (moved && _auto && !dialLeads && stage == ShotStage.idle) {
+      prep.restart();
+    } else {
+      prep.resume();
+    }
+    _syncPrep();
+    notifyListeners();
+  }
+
   /// Long press on "Auto": start the steps again.
   void restartPrep() {
     if (stage != ShotStage.idle || !_auto) return;
@@ -347,7 +392,7 @@ class PourOverBrewService extends LiveShotService {
   }
 
   void _syncPrep() {
-    final listen = prepActive && _prepVisible;
+    final listen = prepActive && _prepVisible && !scaleHeld;
     if (listen && _prepSub == null) {
       _prepSub = scale.readings.listen(prep.feed);
     } else if (!listen && _prepSub != null) {
@@ -356,7 +401,11 @@ class PourOverBrewService extends LiveShotService {
     }
     // After the steps: the first water starts the brew (timer, ring, Live
     // card) — like the machine's own Pour Over mode.
-    final arm = prepComplete && stage == ShotStage.idle && scale.isConnected;
+    final arm =
+        prepComplete &&
+        stage == ShotStage.idle &&
+        scale.isConnected &&
+        !scaleHeld;
     if (arm && _armSub == null) {
       // After the tare the scale first still reports the coffee for a few
       // packets, which started the brew with no water poured (user
@@ -1305,8 +1354,11 @@ class PourOverBrewService extends LiveShotService {
     _ticker = null;
   }
 
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     _stopListening();
     _stopWatchingYield();
     _prepSub?.cancel();

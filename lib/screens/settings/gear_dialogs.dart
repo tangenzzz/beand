@@ -6,6 +6,7 @@ import '../../models/gear.dart';
 import '../../scale/brew_scale.dart';
 import '../../services/filter_stock_watcher.dart';
 import '../../services/gear_store.dart';
+import '../../services/pourover_brew_service.dart';
 import '../../services/grinder_store.dart';
 import '../../services/water_store.dart';
 import '../../theme/app_theme.dart';
@@ -213,9 +214,14 @@ class _GearDialogState extends State<_GearDialog> {
   /// it anew (FilterStockWatcher).
   late int? _stockShown = widget.gear?.stock;
 
+  // Also opened outside My Coffee Desk: weighing here keeps Pour Over's
+  // Auto off the scale too.
+  PourOverBrewService? _brew;
+
   @override
   void initState() {
     super.initState();
+    _brew = context.read<PourOverBrewService?>()?..holdScale(this);
     final gear = widget.gear;
     if (gear?.stock == null) return;
     final AppDatabase database;
@@ -234,6 +240,7 @@ class _GearDialogState extends State<_GearDialog> {
 
   @override
   void dispose() {
+    _brew?.releaseScale(this);
     for (final c in [
       _brand,
       _model,

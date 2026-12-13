@@ -11,6 +11,7 @@ import '../../database/database.dart';
 import '../../models/gear.dart';
 import '../../services/filter_stock_watcher.dart';
 import '../../services/gear_store.dart';
+import '../../services/pourover_brew_service.dart';
 import '../../services/grinder_store.dart';
 import '../../services/water_store.dart';
 import '../../theme/app_theme.dart';
@@ -73,10 +74,15 @@ class _MyCoffeeDeskScreenState extends State<MyCoffeeDeskScreen> {
       _shotCounts = null;
     }
     _search.addListener(() => setState(() {}));
+    // Weighing a brewer here: Pour Over's Auto keeps off the scale.
+    _brew = context.read<PourOverBrewService?>()?..holdScale(this);
   }
+
+  PourOverBrewService? _brew;
 
   @override
   void dispose() {
+    _brew?.releaseScale(this);
     _gearShotsSub?.cancel();
     _search.dispose();
     super.dispose();
