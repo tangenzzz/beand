@@ -1137,9 +1137,7 @@ class DialInShotCard extends StatelessWidget {
         : changes.length > 1
         ? "Several settings changed at once, their effects can't be "
               'separated.'
-        : changes.isEmpty
-        ? 'Same settings repeated: the difference shows your shot-to-shot '
-              'variation.'
+        // Same settings repeated: no note (user 2026-12-13).
         : null;
     final body = TextStyle(color: colors.textSecondary, fontSize: 13);
     final warn = body.copyWith(color: colors.sensorUp, height: 1.35);

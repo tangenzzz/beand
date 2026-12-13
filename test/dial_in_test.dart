@@ -461,7 +461,7 @@ void main() {
 
       await pick(2);
       expect(find.text('No changes'), findsOneWidget);
-      expect(find.textContaining('Same settings repeated'), findsOneWidget);
+      expect(find.textContaining('Same settings repeated'), findsNothing);
       expect(find.text('Rating ±0 · Shot time −1 s'), findsOneWidget);
 
       // The floating panel folds to its first line and opens again.
