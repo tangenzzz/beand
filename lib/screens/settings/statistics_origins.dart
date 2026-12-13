@@ -44,7 +44,7 @@ class _CountriesBlockState extends State<_CountriesBlock> {
               text: '${o.countries.length}',
               children: [
                 TextSpan(
-                  text: ' of ${CoffeeCountries.all.length}',
+                  text: ' of ${CoffeeCountries.all.length} unlocked',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w400,
@@ -59,6 +59,14 @@ class _CountriesBlockState extends State<_CountriesBlock> {
               color: colors.textPrimary,
             ),
           ),
+          if (o.countries.length < CoffeeCountries.all.length)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                'Drink more coffee to unlock more countries',
+                style: TextStyle(fontSize: 12.5, color: colors.textTertiary),
+              ),
+            ),
           const SizedBox(height: 10),
           _CoffeeBelt(key: _belt, origins: o, onTap: _open),
           const SizedBox(height: 12),
@@ -125,6 +133,45 @@ class _CountriesBlockState extends State<_CountriesBlock> {
   }
 
   Widget _countryRow(BuildContext context, CoffeeCountry c, CountryStat? s) {
+    final row = _countryLine(context, c, s);
+    if (s == null) return row;
+    // The last five beans of the country right below it, each opening the
+    // bean (user 2026-12-13).
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        for (final b in s.latestBeans())
+          InkWell(
+            key: ValueKey('country-bean-${c.code}-${b.id}'),
+            onTap: b.id == null ? null : () => _openBag(context, b.id!),
+            child: Padding(
+              padding: const EdgeInsets.only(left: 14, top: 3, bottom: 3),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      b.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const _TapArrow(),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 4),
+      ],
+    );
+  }
+
+  Widget _countryLine(BuildContext context, CoffeeCountry c, CountryStat? s) {
     final colors = context.colors;
     final dim = s == null;
     return InkWell(

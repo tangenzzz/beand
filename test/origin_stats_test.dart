@@ -106,6 +106,27 @@ void main() {
     ]);
   });
 
+  test('latest beans of a country: newest brewed first, at most five', () {
+    final beans = {
+      for (var i = 1; i <= 7; i++)
+        i: StatBean(id: i, name: 'Bean $i', country: 'Kenya'),
+    };
+    // Bean i last brewed i days ago; bean 7 also long ago, then again today.
+    final o = OriginStats.compute(
+      StatisticsData([
+        for (var i = 1; i <= 7; i++) shot(i, i),
+        shot(7, 0),
+      ], beans),
+    );
+    expect(o.countries['KE']!.latestBeans().map((b) => b.name), [
+      'Bean 7',
+      'Bean 1',
+      'Bean 2',
+      'Bean 3',
+      'Bean 4',
+    ]);
+  });
+
   test('the period only highlights, it never removes', () {
     final o = OriginStats.compute(
       data,
