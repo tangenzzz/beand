@@ -333,7 +333,7 @@ void main() {
       child: MaterialApp(theme: buildAppTheme(), home: home),
     );
 
-    testWidgets('a tap on the "+" of an unrated shot asks to rate it', (
+    testWidgets('a tap on the › of an unrated shot asks to rate it', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(420, 1200);

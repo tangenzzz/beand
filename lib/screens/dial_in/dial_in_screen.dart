@@ -480,13 +480,16 @@ const _panelPad = 4.0;
 /// Space between the settings field and the results field.
 const _panelGap = 14.0;
 
-/// Plot height: the rating is a low row of stars (user 2026-12-13), like
-/// the settings; other results a little higher.
-double _plotH(DialInMetric m, DialInSeries s) =>
-    m == DialInMetric.match || m.isSetting ? 38 : 48;
+/// Plot height: the rating is a thin row of stars (user 2026-12-13),
+/// settings low, other results a little higher.
+double _plotH(DialInMetric m, DialInSeries s) => m == DialInMetric.match
+    ? 22
+    : m.isSetting
+    ? 38
+    : 48;
 double _chartH(DialInMetric m, DialInSeries s) => _plotTop + _plotH(m, s) + 8;
 
-/// Height of the "+" (rate this shot) in the rating chart: in the middle of
+/// Height of the "›" (rate this shot) in the rating chart: in the middle of
 /// the row of stars.
 double dialInRatePlusY(DialInSeries s) =>
     _plotTop + _plotH(DialInMetric.match, s) / 2;
@@ -594,7 +597,7 @@ class DialInChartStack extends StatefulWidget {
   final int selected;
   final ValueChanged<int> onSelect;
 
-  /// A tap on the "+" of a shot without a rating.
+  /// A tap on the "›" of a shot without a rating.
   final ValueChanged<int>? onRate;
 
   @override
@@ -658,7 +661,7 @@ class _DialInChartStackState extends State<DialInChartStack> {
                         final plusY = top == null
                             ? null
                             : top + dialInRatePlusY(widget.series);
-                        // The "+" takes a 44 pt high band of its column.
+                        // The "›" takes a 44 pt high band of its column.
                         if (widget.onRate != null &&
                             plusY != null &&
                             widget.series.shots[i][DialInMetric.match] ==
@@ -1084,97 +1087,31 @@ class DialInChartPainter extends CustomPainter {
     }
   }
 
-  // The rating as stars in each shot's column ("4★"), a "+" to rate the
-  // others. The chosen shot also shows its points to the right, both in
-  // one pill (user 2026-12-13).
+  // The rating as small stars in each shot's column, no number: the points
+  // of the chosen shot stand on the left under "Rating". A shot without a
+  // rating gets a "›" that leads to rating it (user 2026-12-13).
   void _paintStars(Canvas canvas) {
     final shots = layout.series.shots;
     final cy = dialInRatePlusY(layout.series);
     for (var i = 0; i < shots.length; i++) {
-      final v = shots[i][metric];
       final stars = shots[i].stars;
       final x = layout.x(i);
-      if (v == null || stars == null) {
-        _plus(canvas, Offset(x, cy), 11);
-        continue;
-      }
-      final sel = i == selected;
-      final good = v >= metric.target!.$1;
-      final number = TextStyle(
-        color: sel
-            ? colors.card
-            : good
-            ? colors.accent
-            : colors.textPrimary,
-        fontSize: 11.5,
-        fontWeight: FontWeight.w600,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      );
-      final tp = TextPainter(
-        text: TextSpan(
-          style: number,
-          children: [
-            TextSpan(text: '$stars'),
-            TextSpan(
-              text: '★',
-              style: TextStyle(color: sel ? colors.card : colors.star),
-            ),
-            if (sel)
-              TextSpan(
-                text: '  ${v.round()}',
-                style: const TextStyle(fontWeight: FontWeight.w400),
+      final tp = stars == null || shots[i][metric] == null
+          ? _text(
+              '›',
+              TextStyle(color: colors.textTertiary, fontSize: 16, height: 1),
+            )
+          : _text(
+              '★' * stars,
+              TextStyle(
+                color: colors.star,
+                fontSize: 7.5,
+                height: 1,
+                letterSpacing: -0.3,
               ),
-          ],
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      if (sel) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(
-              center: Offset(x + (tp.width - _starW(tp)) / 2, cy),
-              width: tp.width + 14,
-              height: 22,
-            ),
-            const Radius.circular(11),
-          ),
-          Paint()..color = colors.textPrimary,
-        );
-      }
-      // The stars stay on the column's center; the points go to the right.
-      final left = x - _starW(tp) / 2;
-      tp.paint(canvas, Offset(left, cy - tp.height / 2));
+            );
+      tp.paint(canvas, Offset(x - tp.width / 2, cy - tp.height / 2));
     }
-  }
-
-  // Width of the "4★" part of a painted rating.
-  double _starW(TextPainter tp) {
-    final box = tp.getBoxesForSelection(
-      const TextSelection(baseOffset: 0, extentOffset: 2),
-    );
-    return box.isEmpty ? tp.width : box.last.right - box.first.left;
-  }
-
-  // A dashed circle with a "+": rate this shot.
-  void _plus(Canvas canvas, Offset c, double r) {
-    final p = Paint()
-      ..color = colors.textTertiary
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    const n = 12;
-    for (var k = 0; k < n; k++) {
-      canvas.drawArc(
-        Rect.fromCircle(center: c, radius: r),
-        k * 2 * math.pi / n,
-        math.pi / n,
-        false,
-        p,
-      );
-    }
-    final h = r * 0.45;
-    canvas
-      ..drawLine(c - Offset(h, 0), c + Offset(h, 0), p..strokeWidth = 1.3)
-      ..drawLine(c - Offset(0, h), c + Offset(0, h), p);
   }
 
   @override
