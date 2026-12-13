@@ -23,6 +23,7 @@ import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/root_scaffold.dart';
 import 'screens/settings/gaggimate_settings_screen.dart';
 import 'screens/settings/meticulous_settings_screen.dart';
+import 'screens/startup_splash.dart';
 import 'services/ai/ai_service.dart';
 import 'services/ai/ai_settings.dart';
 import 'services/app_settings.dart';
@@ -81,6 +82,9 @@ Future<void> main() async {
   final hostname = prefs.getString(hostnamePrefKey) ?? _defaultHostname;
 
   final appSettings = await AppSettings.load();
+  // Appearance and accent are known now: the wordmark with its bean pulsing
+  // stands in while the rest loads; the runApp below replaces it.
+  runApp(StartupSplash(settings: appSettings));
   // All gear of My Coffee Desk; grinders and waters are views on it.
   final gear = await GearStore.load();
   final grinders = GrinderStore(gear);
