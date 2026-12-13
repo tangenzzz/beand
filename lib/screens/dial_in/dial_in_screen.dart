@@ -480,20 +480,16 @@ const _panelPad = 4.0;
 /// Space between the settings field and the results field.
 const _panelGap = 14.0;
 
-/// Plot height: Rating large, settings low, other results in between.
-/// With few ratings the rating is a low row of numbers.
-double _plotH(DialInMetric m, DialInSeries s) => m == DialInMetric.match
-    ? (s.fewRatings ? 38 : 110)
-    : m.isSetting
-    ? 38
-    : 48;
+/// Plot height: the rating is a low row of stars (user 2026-12-13), like
+/// the settings; other results a little higher.
+double _plotH(DialInMetric m, DialInSeries s) =>
+    m == DialInMetric.match || m.isSetting ? 38 : 48;
 double _chartH(DialInMetric m, DialInSeries s) => _plotTop + _plotH(m, s) + 8;
 
 /// Height of the "+" (rate this shot) in the rating chart: in the middle of
-/// the row of numbers, or at the bottom under the curve.
-double dialInRatePlusY(DialInSeries s) => s.fewRatings
-    ? _plotTop + _plotH(DialInMetric.match, s) / 2
-    : _plotTop + _plotH(DialInMetric.match, s) - 9;
+/// the row of stars.
+double dialInRatePlusY(DialInSeries s) =>
+    _plotTop + _plotH(DialInMetric.match, s) / 2;
 
 /// The fields' color: a little darker than the tile.
 Color _fieldColor(AppColors c) => Color.lerp(c.card, c.bg, 0.5)!;
@@ -741,8 +737,7 @@ class _DialInChartStackState extends State<DialInChartStack> {
                           ),
                         ),
                         // The row of ratings has no scale.
-                        if (!(m == DialInMetric.match &&
-                            widget.series.fewRatings))
+                        if (m != DialInMetric.match)
                           for (final v in scales[m]!.grid)
                             Positioned(
                               right: 4,
@@ -1000,8 +995,8 @@ class DialInChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final shots = layout.series.shots;
     final w = layout.width;
-    if (metric == DialInMetric.match && layout.series.fewRatings) {
-      _paintFewRatings(canvas);
+    if (metric == DialInMetric.match) {
+      _paintStars(canvas);
       return;
     }
     final target = metric.target;
@@ -1024,10 +1019,6 @@ class DialInChartPainter extends CustomPainter {
       for (var x = 0.0; x < w; x += 3) {
         canvas.drawLine(Offset(x, y), Offset(x + 1, y), dot);
       }
-    }
-    if (metric == DialInMetric.match) {
-      _paintRatingCurve(canvas);
-      return;
     }
 
     final setting = metric.isSetting;
@@ -1093,88 +1084,75 @@ class DialInChartPainter extends CustomPainter {
     }
   }
 
-  // Few ratings: each rating as a number in its column, a "+" to rate the
-  // others.
-  void _paintFewRatings(Canvas canvas) {
+  // The rating as stars in each shot's column ("4★"), a "+" to rate the
+  // others. The chosen shot also shows its points to the right, both in
+  // one pill (user 2026-12-13).
+  void _paintStars(Canvas canvas) {
     final shots = layout.series.shots;
     final cy = dialInRatePlusY(layout.series);
     for (var i = 0; i < shots.length; i++) {
       final v = shots[i][metric];
+      final stars = shots[i].stars;
       final x = layout.x(i);
-      if (v == null) {
+      if (v == null || stars == null) {
         _plus(canvas, Offset(x, cy), 11);
         continue;
       }
       final sel = i == selected;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(x, cy), width: 30, height: 22),
-          const Radius.circular(11),
-        ),
-        Paint()
-          ..color = sel
-              ? colors.textPrimary
-              : colors.textPrimary.withValues(alpha: 0.08),
+      final good = v >= metric.target!.$1;
+      final number = TextStyle(
+        color: sel
+            ? colors.card
+            : good
+            ? colors.accent
+            : colors.textPrimary,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w600,
+        fontFeatures: const [FontFeature.tabularFigures()],
       );
-      final tp = _text(
-        '${v.round()}',
-        TextStyle(
-          color: sel
-              ? colors.card
-              : v >= metric.target!.$1
-              ? colors.accent
-              : colors.textPrimary,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-          fontFeatures: const [FontFeature.tabularFigures()],
+      final tp = TextPainter(
+        text: TextSpan(
+          style: number,
+          children: [
+            TextSpan(text: '$stars'),
+            TextSpan(
+              text: '★',
+              style: TextStyle(color: sel ? colors.card : colors.star),
+            ),
+            if (sel)
+              TextSpan(
+                text: '  ${v.round()}',
+                style: const TextStyle(fontWeight: FontWeight.w400),
+              ),
+          ],
         ),
-      );
-      tp.paint(canvas, Offset(x - tp.width / 2, cy - tp.height / 2));
+        textDirection: TextDirection.ltr,
+      )..layout();
+      if (sel) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: Offset(x + (tp.width - _starW(tp)) / 2, cy),
+              width: tp.width + 14,
+              height: 22,
+            ),
+            const Radius.circular(11),
+          ),
+          Paint()..color = colors.textPrimary,
+        );
+      }
+      // The stars stay on the column's center; the points go to the right.
+      final left = x - _starW(tp) / 2;
+      tp.paint(canvas, Offset(left, cy - tp.height / 2));
     }
   }
 
-  // Enough ratings: a curve through the rated shots — dashed and paler
-  // across shots without a rating, which get a small "+" at the bottom.
-  void _paintRatingCurve(Canvas canvas) {
-    final shots = layout.series.shots;
-    final pts = [
-      for (var i = 0; i < shots.length; i++)
-        if (shots[i][metric] != null)
-          (i, Offset(layout.x(i), scale.y(shots[i][metric]!))),
-    ];
-    final solid = Paint()
-      ..color = colors.textPrimary
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    final faint = Paint()
-      ..color = colors.textPrimary.withValues(alpha: 0.6)
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    for (var k = 1; k < pts.length; k++) {
-      final (i0, a) = pts[k - 1];
-      final (i1, b) = pts[k];
-      if (i1 == i0 + 1) {
-        canvas.drawLine(a, b, solid);
-      } else {
-        final d = b - a;
-        final len = d.distance;
-        final u = d / len;
-        for (var t = 0.0; t < len; t += 7) {
-          canvas.drawLine(a + u * t, a + u * math.min(t + 3, len), faint);
-        }
-      }
-    }
-    for (final (i, p) in pts) {
-      canvas.drawCircle(
-        p,
-        i == selected ? 4.5 : 3,
-        Paint()..color = colors.textPrimary,
-      );
-    }
-    final py = dialInRatePlusY(layout.series);
-    for (var i = 0; i < shots.length; i++) {
-      if (shots[i][metric] == null) _plus(canvas, Offset(layout.x(i), py), 9);
-    }
+  // Width of the "4★" part of a painted rating.
+  double _starW(TextPainter tp) {
+    final box = tp.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 2),
+    );
+    return box.isEmpty ? tp.width : box.last.right - box.first.left;
   }
 
   // A dashed circle with a "+": rate this shot.

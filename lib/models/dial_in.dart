@@ -136,6 +136,17 @@ class DialInShot {
   }
 
   final Shot shot;
+
+  /// Stars for the rating row: the shot's own (by hand or auto), else from
+  /// the score (100 = 5); null without a rating.
+  int? get stars {
+    final own = shot.rating;
+    if (own != null && own > 0) return own;
+    final score = values[DialInMetric.match];
+    if (score == null) return null;
+    return (score / 20).round().clamp(1, 5);
+  }
+
   final Bean? bag;
   final Map<DialInMetric, double?> values;
 
@@ -242,9 +253,6 @@ List<DialInChange> diff(DialInShot prev, DialInShot cur) {
   return out;
 }
 
-/// From this many rated shots on, the rating is drawn as a curve.
-const ratingCurveFrom = 3;
-
 /// The last three shots all reached a rating of 80.
 bool isDialedIn(DialInSeries series) {
   final s = series.shots;
@@ -320,10 +328,6 @@ class DialInSeries {
   /// How many shots have a rating.
   int get ratedCount =>
       shots.where((s) => s[DialInMetric.match] != null).length;
-
-  /// Under [ratingCurveFrom] ratings the rating chart shows numbers instead
-  /// of a curve: a few points and a line look poor.
-  bool get fewRatings => ratedCount < ratingCurveFrom;
 
   /// How often a setting was changed.
   int changeCount(DialInMetric m) => changes

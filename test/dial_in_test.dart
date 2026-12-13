@@ -189,25 +189,17 @@ void main() {
       );
     });
 
-    test('under three ratings the rating is a row of numbers', () async {
+    test('stars per shot: its own, else from the score', () async {
       final b = await bag();
-      final two = DialInSeries.of(
+      final s = DialInSeries.of(
         'k',
-        [
-          await shot(b.id, stars: 4),
-          await shot(b.id),
-          await shot(b.id, stars: 3),
-        ],
+        [await shot(b.id, stars: 4), await shot(b.id)],
         {b.id: b},
       );
-      expect(two.ratedCount, 2);
-      expect(two.fewRatings, isTrue);
-      final three = DialInSeries.of(
-        'k',
-        [...two.shots.map((x) => x.shot), await shot(b.id, stars: 5)],
-        {b.id: b},
-      );
-      expect(three.fewRatings, isFalse);
+      expect(s.ratedCount, 1);
+      expect(s.shots.first.stars, 4);
+      expect(s.shots.first[DialInMetric.match], 80);
+      expect(s.shots.last.stars, isNull);
     });
 
     test('days split at midnight, local time', () async {
