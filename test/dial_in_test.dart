@@ -333,9 +333,8 @@ void main() {
       child: MaterialApp(theme: buildAppTheme(), home: home),
     );
 
-    testWidgets('a tap on the › of an unrated shot asks to rate it', (
-      tester,
-    ) async {
+    testWidgets('an unrated shot shows nothing in the rating row, a tap '
+        'there just picks it', (tester) async {
       tester.view.physicalSize = const Size(420, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -351,7 +350,7 @@ void main() {
           {b.id: b},
         );
       });
-      int? rated, picked;
+      int? picked;
       await tester.pumpWidget(
         MaterialApp(
           theme: buildAppTheme(),
@@ -360,7 +359,6 @@ void main() {
               series: series,
               selected: 0,
               onSelect: (i) => picked = i,
-              onRate: (i) => rated = i,
             ),
           ),
         ),
@@ -372,14 +370,9 @@ void main() {
         find.byKey(const ValueKey('dial-in-columns')),
       );
       final col = columns.width / 2;
-      final y = chart.top + dialInRatePlusY(series);
-      // The rated shot has no "+": a tap there picks it.
-      await tester.tapAt(Offset(columns.left + col * 0.5, y));
-      expect((picked, rated), (0, null));
-      await tester.tapAt(Offset(columns.left + col * 1.5, y));
-      expect(rated, 1);
-      // Far from the "+" the column is just picked.
-      await tester.tapAt(Offset(columns.left + col * 1.5, columns.top + 40));
+      await tester.tapAt(
+        Offset(columns.left + col * 1.5, chart.top + dialInRatePlusY(series)),
+      );
       expect(picked, 1);
     });
 

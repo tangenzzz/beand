@@ -245,18 +245,6 @@ class _DialInScreenState extends State<DialInScreen> {
                                 onSelect: (i) => setState(
                                   () => _selectedId = series.shots[i].shot.id,
                                 ),
-                                // Rating happens in the shot; the chart
-                                // updates by itself afterwards.
-                                onRate: (i) {
-                                  final id = series.shots[i].shot.id;
-                                  setState(() => _selectedId = id);
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          ShotDetailScreen(shotId: id),
-                                    ),
-                                  );
-                                },
                               ),
                             ],
                           ),
@@ -489,8 +477,7 @@ double _plotH(DialInMetric m, DialInSeries s) => m == DialInMetric.match
     : 48;
 double _chartH(DialInMetric m, DialInSeries s) => _plotTop + _plotH(m, s) + 8;
 
-/// Height of the "›" (rate this shot) in the rating chart: in the middle of
-/// the row of stars.
+/// Middle of the row of stars in the rating chart.
 double dialInRatePlusY(DialInSeries s) =>
     _plotTop + _plotH(DialInMetric.match, s) / 2;
 
@@ -590,15 +577,11 @@ class DialInChartStack extends StatefulWidget {
     required this.series,
     required this.selected,
     required this.onSelect,
-    this.onRate,
   });
 
   final DialInSeries series;
   final int selected;
   final ValueChanged<int> onSelect;
-
-  /// A tap on the "›" of a shot without a rating.
-  final ValueChanged<int>? onRate;
 
   @override
   State<DialInChartStack> createState() => _DialInChartStackState();
@@ -655,23 +638,8 @@ class _DialInChartStackState extends State<DialInChartStack> {
                     child: GestureDetector(
                       key: const ValueKey('dial-in-columns'),
                       behavior: HitTestBehavior.opaque,
-                      onTapUp: (d) {
-                        final i = layout.indexAt(d.localPosition.dx);
-                        final top = layout.tops[DialInMetric.match];
-                        final plusY = top == null
-                            ? null
-                            : top + dialInRatePlusY(widget.series);
-                        // The "›" takes a 44 pt high band of its column.
-                        if (widget.onRate != null &&
-                            plusY != null &&
-                            widget.series.shots[i][DialInMetric.match] ==
-                                null &&
-                            (d.localPosition.dy - plusY).abs() <= 22) {
-                          widget.onRate!(i);
-                        } else {
-                          widget.onSelect(i);
-                        }
-                      },
+                      onTapUp: (d) =>
+                          widget.onSelect(layout.indexAt(d.localPosition.dx)),
                       child: CustomPaint(
                         painter: _BackPainter(layout, colors),
                         foregroundPainter: _CursorPainter(layout, sel, colors),
@@ -1087,29 +1055,43 @@ class DialInChartPainter extends CustomPainter {
     }
   }
 
-  // The rating as small stars in each shot's column, no number: the points
-  // of the chosen shot stand on the left under "Rating". A shot without a
-  // rating gets a "›" that leads to rating it (user 2026-12-13).
+  // The rating as "4★" in each shot's column; the chosen shot's inside a
+  // circle. Its points stand on the left under "Rating". A shot without a
+  // rating shows nothing: the card below opens it (user 2026-12-13).
   void _paintStars(Canvas canvas) {
     final shots = layout.series.shots;
     final cy = dialInRatePlusY(layout.series);
     for (var i = 0; i < shots.length; i++) {
       final stars = shots[i].stars;
+      if (stars == null || shots[i][metric] == null) continue;
       final x = layout.x(i);
-      final tp = stars == null || shots[i][metric] == null
-          ? _text(
-              '›',
-              TextStyle(color: colors.textTertiary, fontSize: 16, height: 1),
-            )
-          : _text(
-              '★' * stars,
-              TextStyle(
-                color: colors.star,
-                fontSize: 7.5,
-                height: 1,
-                letterSpacing: -0.3,
-              ),
-            );
+      final sel = i == selected;
+      if (sel) {
+        canvas.drawCircle(
+          Offset(x, cy),
+          12,
+          Paint()..color = colors.textPrimary,
+        );
+      }
+      final tp = TextPainter(
+        text: TextSpan(
+          style: TextStyle(
+            color: sel ? colors.card : colors.textPrimary,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            height: 1,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+          children: [
+            TextSpan(text: '$stars'),
+            TextSpan(
+              text: '★',
+              style: TextStyle(color: sel ? colors.card : colors.star),
+            ),
+          ],
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
       tp.paint(canvas, Offset(x - tp.width / 2, cy - tp.height / 2));
     }
   }
@@ -1245,11 +1227,16 @@ class DialInShotCard extends StatelessWidget {
                                   ShotDetailScreen(shotId: s.shot.id),
                             ),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text('Open shot'),
-                              Icon(Icons.chevron_right, size: 18),
+                              // A pour over is a brew (user 2026-12-13).
+                              Text(
+                                s.shot.machine == 'pourover'
+                                    ? 'Open brew'
+                                    : 'Open shot',
+                              ),
+                              const Icon(Icons.chevron_right, size: 18),
                             ],
                           ),
                         ),
