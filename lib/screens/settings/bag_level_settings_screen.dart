@@ -8,7 +8,7 @@ import '../live/ruler_picker.dart';
 import 'settings_widgets.dart';
 
 // Settings → Beans → Bag level: one card — the switch for the remaining
-// amount, below it Empty below, which counts on it.
+// amount, below it Empty below and Finish the bag, which count on it.
 class BagLevelSettingsScreen extends StatelessWidget {
   const BagLevelSettingsScreen({super.key});
 
@@ -33,6 +33,18 @@ class BagLevelSettingsScreen extends StatelessWidget {
                     onChanged: settings.setShowBeanStock,
                   ),
                   const _EmptyBelowRow(),
+                  // The feature itself; its notification is an alert in
+                  // Settings → Notifications.
+                  SettingsSwitchRow(
+                    title: 'Finish the bag',
+                    info:
+                        'Suggests doses that use up a nearly empty bag, in '
+                        'the Beans tab.',
+                    value: settings.showBeanStock && settings.finishBags,
+                    onChanged: settings.showBeanStock
+                        ? settings.setFinishBags
+                        : null,
+                  ),
                 ],
               ),
             ],

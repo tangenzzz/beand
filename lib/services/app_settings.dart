@@ -68,6 +68,7 @@ class AppSettings extends ChangeNotifier {
   AppSettings({
     bool showFreshnessRing = true,
     bool showBeanStock = true,
+    bool finishBags = true,
     double emptyBelowGrams = 0,
     Set<HomeMode> enabledHomeModes = defaultEnabledHomeModes,
     HomeMode homeMode = HomeMode.meticulous,
@@ -91,6 +92,7 @@ class AppSettings extends ChangeNotifier {
   }) {
     _showFreshnessRing = showFreshnessRing;
     _showBeanStock = showBeanStock;
+    _finishBags = finishBags;
     _emptyBelowGrams = emptyBelowGrams;
     _showStageDetails = showStageDetails;
     _showShotFacts = showShotFacts;
@@ -115,6 +117,7 @@ class AppSettings extends ChangeNotifier {
 
   static const showFreshnessRingPrefKey = 'beans_show_freshness_ring';
   static const showBeanStockPrefKey = 'beans_show_stock';
+  static const finishBagsPrefKey = 'beans_finish_bags';
   static const emptyBelowPrefKey = 'beans_empty_below_grams';
   static const showStageDetailsPrefKey = 'history_show_stage_details';
   static const showShotFactsPrefKey = 'history_show_shot_facts';
@@ -154,6 +157,7 @@ class AppSettings extends ChangeNotifier {
     return AppSettings(
       showFreshnessRing: prefs.getBool(showFreshnessRingPrefKey) ?? true,
       showBeanStock: prefs.getBool(showBeanStockPrefKey) ?? true,
+      finishBags: prefs.getBool(finishBagsPrefKey) ?? true,
       emptyBelowGrams: prefs.getDouble(emptyBelowPrefKey) ?? 0,
       showStageDetails: prefs.getBool(showStageDetailsPrefKey) ?? true,
       showShotFacts: prefs.getBool(showShotFactsPrefKey) ?? true,
@@ -260,6 +264,7 @@ class AppSettings extends ChangeNotifier {
     final fresh = await load();
     _showFreshnessRing = fresh._showFreshnessRing;
     _showBeanStock = fresh._showBeanStock;
+    _finishBags = fresh._finishBags;
     _emptyBelowGrams = fresh._emptyBelowGrams;
     _showStageDetails = fresh._showStageDetails;
     _showShotFacts = fresh._showShotFacts;
@@ -314,6 +319,7 @@ class AppSettings extends ChangeNotifier {
   }
 
   late bool _showBeanStock;
+  late bool _finishBags;
   late double _emptyBelowGrams;
   late bool _showStageDetails;
   late bool _showShotFacts;
@@ -354,6 +360,18 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(showBeanStockPrefKey, value);
+  }
+
+  // Plans to use up a nearly empty bag (BagPlanService), in the Beans tab
+  // and the Pre cards. Works with the bag level only.
+  bool get finishBags => _finishBags;
+
+  Future<void> setFinishBags(bool value) async {
+    if (value == _finishBags) return;
+    _finishBags = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(finishBagsPrefKey, value);
   }
 
   // A shot or brew that leaves less than this in the bag marks it as empty

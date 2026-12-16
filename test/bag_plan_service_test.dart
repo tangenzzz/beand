@@ -14,6 +14,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
   late AppDatabase db;
   late BagPlanService service;
   late List<(String, List<String>)> told;
@@ -91,6 +93,29 @@ void main() {
     // 76 g is in reach already: nothing said at start.
     expect(told, isEmpty);
     expect(service.plansFor(id).first.shots, 4);
+  });
+
+  test('switched off: no plans, the chosen one is taken back, no '
+      'notification when switched on again', () async {
+    final id = await bag(130);
+    for (var i = 0; i < 3; i++) {
+      await shot(id, 18); // 76 g left, just made
+    }
+    await open();
+    service.choose(id, service.plansFor(id).first);
+    expect(service.activeFor(id), isNotNull);
+
+    await service.settings.setFinishBags(false);
+    expect(service.plansFor(id), isEmpty);
+    expect(service.activeFor(id), isNull);
+    expect(service.takeBack(id, pourOver: false), now);
+    expect(service.takeBack(id, pourOver: true), isNull);
+
+    await service.settings.setFinishBags(true);
+    await settle();
+    expect(service.plansFor(id), isNotEmpty);
+    expect(service.activeFor(id), isNull);
+    expect(told, isEmpty);
   });
 
   test('notification when a fresh shot brings the bag into reach', () async {

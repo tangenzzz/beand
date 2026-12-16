@@ -9,6 +9,7 @@ uses [Semantic Versioning](https://semver.org/).
 ### Added
 - Meticulous: pairing, for firmware that requires authorization
 - Meticulous: software and firmware version, update progress
+- Finish the bag: doses that use up a nearly empty bag, with its own switch
 
 ## [0.9.4] - 2026-11-30
 

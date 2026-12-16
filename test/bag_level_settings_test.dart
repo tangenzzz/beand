@@ -36,7 +36,20 @@ void main() {
     await tester.tap(find.text('Bag level'));
     await tester.pumpAndSettle();
     expect(find.byType(BagLevelSettingsScreen), findsOneWidget);
-    expect(find.byType(Switch), findsOneWidget);
+    // Bag level and Finish the bag, both on by default.
+    expect(find.byType(Switch), findsNWidgets(2));
+    Switch finish() => tester.widgetList<Switch>(find.byType(Switch)).last;
+    expect(finish().value, isTrue);
+    await tester.tap(find.byType(Switch).last);
+    await tester.pumpAndSettle();
+    expect(settings.finishBags, isFalse);
+    expect((await AppSettings.load()).finishBags, isFalse);
+    await settings.setFinishBags(true);
+    // Without the bag level there is nothing to plan with.
+    await settings.setShowBeanStock(false);
+    await tester.pumpAndSettle();
+    expect(finish().value, isFalse);
+    expect(finish().onChanged, isNull);
     expect(find.text('Off'), findsOneWidget);
     // The whole label is readable, not cut with an ellipsis.
     final label = tester.renderObject<RenderParagraph>(

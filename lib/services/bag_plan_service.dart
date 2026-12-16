@@ -118,8 +118,9 @@ class BagPlanService extends ChangeNotifier {
   }
 
   /// Plans to finish the bag, empty while more than about five uses are
-  /// left.
+  /// left or with the plans switched off.
   List<BagPlan> plansFor(int beanId) {
+    if (!settings.finishBags) return const [];
     final left = leftOf(beanId);
     final main = usualOf(beanId);
     if (left == null || main == null) return const [];
@@ -128,6 +129,7 @@ class BagPlanService extends ChangeNotifier {
 
   /// The chosen plan with what is left of it, null if none (or done).
   BagPlan? activeFor(int beanId) {
+    if (!settings.finishBags) return null;
     final chosen = _chosen[beanId];
     final left = leftOf(beanId);
     final main = usualOf(beanId);
@@ -187,7 +189,26 @@ class BagPlanService extends ChangeNotifier {
   void _saveCollapsed() =>
       prefs?.setStringList(_collapsedKey, [for (final id in _collapsed) '$id']);
 
+  // Switched off (Settings → Beans → Bag level): chosen plans are taken
+  // back, so the Pre cards return to their usual dose. Switched on again,
+  // the first reading counts as known: no notification.
+  void _switchedOff() {
+    _inReach = null;
+    if (_chosen.isEmpty) return;
+    for (final MapEntry(key: id, value: c) in _chosen.entries) {
+      if (c.plan.shots > 0) _takenBack[(id, false)] = c.at;
+      if (c.plan.brews > 0) _takenBack[(id, true)] = c.at;
+    }
+    _chosen.clear();
+    _save();
+  }
+
   void _changed() {
+    if (!settings.finishBags) {
+      _switchedOff();
+      notifyListeners();
+      return;
+    }
     notifyListeners();
     final records = _records, beans = _beans;
     if (records == null || _usage == null || beans == null) return;

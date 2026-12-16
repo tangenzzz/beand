@@ -22,6 +22,7 @@ const settingType = 'setting';
 List<String> syncedSettingKeys() => [
   AppSettings.showFreshnessRingPrefKey,
   AppSettings.showBeanStockPrefKey,
+  AppSettings.finishBagsPrefKey,
   AppSettings.showStageDetailsPrefKey,
   AppSettings.showShotFactsPrefKey,
   AppSettings.showDaysOffRoastPrefKey,
