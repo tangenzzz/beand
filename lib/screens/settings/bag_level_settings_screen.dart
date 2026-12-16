@@ -39,7 +39,7 @@ class BagLevelSettingsScreen extends StatelessWidget {
                     title: 'Finish the bag',
                     info:
                         'Suggests doses that use up a nearly empty bag, in '
-                        'the Beans tab.',
+                        'the Beans tab. Needs Bag level.',
                     value: settings.showBeanStock && settings.finishBags,
                     onChanged: settings.showBeanStock
                         ? settings.setFinishBags
