@@ -45,7 +45,6 @@ class _EspressoSettingsScreenState extends State<EspressoSettingsScreen> {
       labelColor: context.colors.textPrimary,
       horizontalPadding: AppSpacing.dividerInset,
       isLast: true,
-      listIndent: 0,
       placeholder: 'None',
       valueText: inUse == null
           ? null

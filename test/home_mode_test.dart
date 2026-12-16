@@ -12,6 +12,7 @@ import 'package:beand/services/app_settings.dart';
 import 'package:beand/services/brew_recipe_store.dart';
 import 'package:beand/services/meticulous_socket_service.dart';
 import 'package:beand/theme/app_theme.dart';
+import 'package:beand/widgets/value_select_row.dart';
 import 'package:beand/widgets/gaggimate_icons.dart';
 import 'package:beand/widgets/machine_badge.dart';
 import 'package:flutter/material.dart';
@@ -219,6 +220,10 @@ void main() {
     // None plus every known sensor, the renamed one by its own name.
     expect(find.text('None'), findsOneWidget);
     expect(find.text('Group head'), findsOneWidget);
+    // The list sits below the value, not at the card's left edge.
+    final valueLeft = tester.getTopLeft(find.text('PRS-0001').first).dx;
+    final listLeft = tester.getTopLeft(find.byType(ValueSelectList<String>)).dx;
+    expect(listLeft, moreOrLessEquals(valueLeft, epsilon: 1));
     await tester.tap(find.text('Group head'));
     await tester.pumpAndSettle();
     expect(sensor.selected, 'b');
