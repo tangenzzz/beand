@@ -35,6 +35,7 @@ class MachineConnectionCard extends StatefulWidget {
     required this.manualHint,
     this.discovery,
     this.pairing,
+    this.details,
   });
 
   // Provides badge, brand color and name — the same as in the history.
@@ -55,6 +56,9 @@ class MachineConnectionCard extends StatefulWidget {
 
   // Shown while the machine does not let the app in yet.
   final Widget? pairing;
+
+  // Below the name: what the machine says about itself.
+  final Widget? details;
 
   @override
   State<MachineConnectionCard> createState() => _MachineConnectionCardState();
@@ -185,6 +189,10 @@ class _MachineConnectionCardState extends State<MachineConnectionCard> {
               ),
             ],
           ),
+          if (widget.details case final details?) ...[
+            const SizedBox(height: 12),
+            details,
+          ],
           if (widget.pairing case final pairing?) ...[
             Divider(height: 24, color: colors.divider),
             pairing,

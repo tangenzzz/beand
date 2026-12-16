@@ -17,6 +17,7 @@ import 'package:path_provider/path_provider.dart';
 // - `action`: a command (start, stop, purge, …) — ok with its time, or why
 //   it failed (timeout = the machine did not answer, network error, HTTP
 //   code).
+// - `machine`: the Meticulous' versions and the steps of its update.
 // - `stall`: the app itself was blocked (main thread), not the network.
 // - `app`: to the background / back in front (gaps there are normal).
 // - During a brew also `status` (more than one second between two status

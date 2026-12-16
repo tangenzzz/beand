@@ -79,7 +79,8 @@ void main() {
     await s.fetchProfiles();
     expect(s.auth.needsPairing, isFalse);
     expect(m.handshakes.single, isEmpty);
-    expect(m.requests, [('/api/v1/profile/list', null)]);
+    expect(m.requests, contains(('/api/v1/profile/list', null)));
+    expect(m.requests.where((r) => r.$2 != null), isEmpty);
   });
 
   test(
@@ -102,8 +103,8 @@ void main() {
       await s.fetchProfiles();
       expect(await s.triggerAction('tare'), isTrue);
       expect(await s.triggerAction('purge'), isTrue);
-      for (final (_, header) in m.requests.reversed.take(3)) {
-        expect(header, 'Bearer S1-token1');
+      for (final path in ['profile/list', 'action/tare', 'action/purge']) {
+        expect(m.requests, contains(('/api/v1/$path', 'Bearer S1-token1')));
       }
       expect(log.join('\n'), isNot(contains('S1-token1')));
       expect(log.join('\n'), isNot(contains('CODE')));

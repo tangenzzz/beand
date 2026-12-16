@@ -41,6 +41,10 @@ class FakeMeticulous {
   final handshakes = <Map<String, dynamic>>[];
   final names = <String?>[];
 
+  String version = '2026M1602-beta';
+
+  String? _token(String? header) => header?.replaceFirst('Bearer ', '');
+
   bool _ok(String? token) => !required || valid.contains(token);
 
   Future<void> _handle(HttpRequest r) async {
@@ -63,7 +67,14 @@ class FakeMeticulous {
 
     final sub = path.replaceFirst('/api/v1/', '');
     if (sub == 'machine') {
-      reply(200, {'serial': serial});
+      reply(200, {
+        'serial': serial,
+        'firmware': '0.2.24-494-g26937e98',
+        'software_version': '2026-12-07 19:22:58',
+        'image_version': version,
+      });
+    } else if (sub == 'machine/OS_update_status' && _ok(_token(auth))) {
+      reply(200, {'progress': 0, 'status': 'IDLE', 'info': ''});
     } else if (sub == 'auth/request') {
       names.add(body['name'] as String?);
       reply(requestStatus, {'id': 'req1', 'expires_in': 1});
@@ -76,7 +87,7 @@ class FakeMeticulous {
         'token': token,
         'device': {'id': 'd', 'name': 'n'},
       });
-    } else if (!_ok(auth?.replaceFirst('Bearer ', ''))) {
+    } else if (!_ok(_token(auth))) {
       reply(401, {
         'status': 'error',
         'data': {'code': 'UNAUTHORIZED'},
@@ -104,6 +115,14 @@ class FakeMeticulous {
             : '44{"message":"unauthorized"}',
       );
     });
+  }
+
+  void emit(String event, Object data) {
+    for (final ws in _sockets) {
+      if (ws.readyState == WebSocket.open) {
+        ws.add('42${jsonEncode([event, data])}');
+      }
+    }
   }
 
   /// "Sign out all devices" on the machine.

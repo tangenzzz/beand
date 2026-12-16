@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../scale/scale_raw_log.dart';
 import '../../services/connection_log.dart';
+import '../../services/meticulous_socket_service.dart';
 import '../../theme/app_theme.dart';
 import 'settings_widgets.dart';
 
@@ -55,8 +57,8 @@ class _ConnectionLogScreenState extends State<ConnectionLogScreen> {
 
   Future<void> _share() async {
     // A copy with the app and device on top; every line is filtered again.
-    final dir = await getTemporaryDirectory();
     final header = await _header();
+    final dir = await getTemporaryDirectory();
     final file = File(p.join(dir.path, 'beand-diagnostics.txt'));
     await file.writeAsString(
       await ConnectionLog.shareText(header),
@@ -84,8 +86,14 @@ class _ConnectionLogScreenState extends State<ConnectionLogScreen> {
   }
 
   Future<String> _header() async {
+    final machine = context.read<MeticulousSocketService?>()?.machineInfo;
     final info = await PackageInfo.fromPlatform();
-    return "bean'd ${info.version} (${info.buildNumber})\n${await _device()}";
+    return [
+      "bean'd ${info.version} (${info.buildNumber})",
+      await _device(),
+      if (machine != null && machine.summary.isNotEmpty)
+        'Meticulous: ${machine.summary}',
+    ].join('\n');
   }
 
   Future<String> _device() async {

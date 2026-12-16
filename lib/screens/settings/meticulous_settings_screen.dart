@@ -8,6 +8,7 @@ import '../../services/machine_address_store.dart';
 import '../../services/machine_discovery.dart';
 import '../../services/meticulous_socket_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/meticulous_details.dart';
 import '../../widgets/meticulous_pairing.dart';
 import '../history/history_logic.dart';
 import '../onboarding/onboarding_step.dart';
@@ -118,6 +119,13 @@ class _MeticulousSettingsScreenState extends State<MeticulousSettingsScreen> {
             controller: _hostnameController,
             onSave: _saveHostname,
             manualHint: 'e.g. meticulous-XXXX.local',
+            details:
+                service.machineInfo == null && service.machineUpdate == null
+                ? null
+                : MeticulousDetails(
+                    info: service.machineInfo,
+                    update: service.machineUpdate,
+                  ),
             pairing: service.auth.needsPairing
                 ? MeticulousPairing(auth: service.auth)
                 : null,

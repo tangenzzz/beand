@@ -13,6 +13,7 @@ import '../models/profile_draft.dart';
 import '../models/profile_detail.dart';
 import '../models/machine_sensors.dart';
 import '../models/machine_status.dart';
+import '../models/meticulous_info.dart';
 import 'machine_address_fallback.dart';
 import 'meticulous_auth.dart';
 import 'meticulous_urls.dart';
@@ -300,6 +301,7 @@ class MeticulousSocketService extends ChangeNotifier
         addressFallback?.reset();
         auth.accepted();
         notifyListeners();
+        unawaited(_fetchMachineInfo());
       })
       ..onDisconnect((reason) {
         connectionState = MachineConnectionState.disconnected;
@@ -359,6 +361,7 @@ class MeticulousSocketService extends ChangeNotifier
         notifyListeners();
       })
       ..on('profile', handleProfileEvent)
+      ..on('OSUpdate', _setUpdate)
       ..on('heater_status', (data) {
         if (data is num) {
           _lastPreheatCountdown = data.toDouble();
@@ -368,6 +371,56 @@ class MeticulousSocketService extends ChangeNotifier
       })
       ..connect();
   }
+
+  /// Versions of the connected machine, null until it told them.
+  MeticulousInfo? machineInfo;
+
+  /// The machine's system update, null when none is running.
+  MachineUpdate? machineUpdate;
+
+  // On every connect: after an update the machine restarts, so the new
+  // version arrives with the new connection.
+  Future<void> _fetchMachineInfo() async {
+    final host = _hostname;
+    Future<Object?> get(String path) async {
+      try {
+        final uri = Uri.parse('http://$host/api/v1/$path');
+        final response = await _send(
+          (headers) => http.get(uri, headers: headers),
+        ).timeout(const Duration(seconds: 8));
+        if (_disposed || host != _hostname) return null;
+        return response.statusCode == 200
+            ? jsonDecode(utf8.decode(response.bodyBytes))
+            : null;
+      } catch (_) {
+        // Only shown in the settings; the next connection tries again.
+        return null;
+      }
+    }
+
+    final info = await get('machine');
+    if (info is Map) {
+      final read = MeticulousInfo.fromJson(Map<String, dynamic>.from(info));
+      if (read.summary != machineInfo?.summary && read.summary.isNotEmpty) {
+        ConnectionLog.write('machine', read.summary);
+      }
+      machineInfo = read;
+      notifyListeners();
+    }
+    final update = await get('machine/OS_update_status');
+    if (update is Map) _setUpdate(update);
+  }
+
+  void _setUpdate(dynamic data) {
+    final update = MachineUpdate.fromJson(data);
+    if (update != null && update.phase != machineUpdate?.phase) {
+      ConnectionLog.write('machine', update.label.toLowerCase());
+    }
+    machineUpdate = update;
+    notifyListeners();
+  }
+
+  bool _disposed = false;
 
   Timer? _reconnect;
   // The token of the last handshake.
@@ -683,6 +736,8 @@ class MeticulousSocketService extends ChangeNotifier
     if (newHostname == _hostname) return;
     _hostname = newHostname;
     auth.machineChanged();
+    machineInfo = null;
+    machineUpdate = null;
     connect();
   }
 
@@ -785,6 +840,7 @@ class MeticulousSocketService extends ChangeNotifier
 
   @override
   void dispose() {
+    _disposed = true;
     _staleWatch?.cancel();
     _reconnect?.cancel();
     auth

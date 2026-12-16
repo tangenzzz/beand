@@ -8,6 +8,7 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 - Meticulous: pairing, for firmware that requires authorization
+- Meticulous: software and firmware version, update progress
 
 ## [0.9.4] - 2026-11-30
 
