@@ -77,9 +77,10 @@ const shelf = desk.shelf as Record<string, number[]>;
     :global(.js) .chains { opacity: 1; transform: none; transition: none; }
     :global(.js) .chains .mask { display: none; }
   }
+  /* The chains card hangs over the shelf's right edge: keep both inside the page */
+  @media (max-width: 1100px) { .stack { width: 62%; } }
   @media (max-width: 820px) {
     .desk { grid-template-columns: 1fr; gap: 2.5rem; padding-top: 5rem; }
-    .stack { width: 62%; }
     .chains { width: 86%; left: 40%; top: 7%; }
   }
 </style>
