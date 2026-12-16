@@ -16,6 +16,7 @@ import '../../services/profile_sync_service.dart';
 import '../../services/shot_setup.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/header_icon_button.dart';
+import '../../widgets/meticulous_pairing.dart';
 import 'command_buttons_row.dart';
 import 'espresso/espresso_home.dart';
 import 'gaggimate/gaggimate_home.dart';
@@ -142,6 +143,7 @@ class _MeticulousBody extends StatelessWidget {
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        MeticulousPairingBanner(),
         TemperatureTile(),
         CommandButtonsRow(),
         SizedBox(height: 12),

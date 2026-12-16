@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'connection_log.dart';
 import '../database/database.dart';
 import '../models/history_import.dart';
+import 'meticulous_auth.dart';
 import 'meticulous_socket_service.dart';
 import 'profile_image_cache.dart';
 import 'shot_setup.dart';
@@ -39,7 +40,7 @@ class ShotSyncService {
       Duration(seconds: 10),
       Duration(seconds: 30),
     ],
-  }) : _client = client ?? http.Client();
+  }) : _client = MeticulousHttpClient(socket.auth, client);
 
   final AppDatabase database;
   final MeticulousSocketService socket;

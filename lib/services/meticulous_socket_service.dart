@@ -14,6 +14,7 @@ import '../models/profile_detail.dart';
 import '../models/machine_sensors.dart';
 import '../models/machine_status.dart';
 import 'machine_address_fallback.dart';
+import 'meticulous_auth.dart';
 import 'meticulous_urls.dart';
 
 // MachineConnectionState now lives with the shared interface
@@ -26,8 +27,27 @@ export '../machines/espresso_machine.dart' show MachineConnectionState;
 // series comes from the debug file after the shot ends.
 class MeticulousSocketService extends ChangeNotifier
     implements EspressoMachine {
-  // ignore: prefer_initializing_formals
-  MeticulousSocketService({required String hostname}) : _hostname = hostname;
+  MeticulousSocketService({required String hostname, MeticulousAuth? auth})
+    : _hostname = hostname, // ignore: prefer_initializing_formals
+      auth = auth ?? MeticulousAuth() {
+    this.auth
+      ..host = (() => _hostname)
+      ..onTokenChanged = connect
+      ..addListener(notifyListeners);
+  }
+
+  /// Pairing with machines that require authorization.
+  final MeticulousAuth auth;
+
+  // Sends the token along and reports a refusal.
+  Future<http.Response> _send(
+    Future<http.Response> Function(Map<String, String> headers) request,
+  ) async {
+    final used = auth.token;
+    final response = await request(auth.headers);
+    if (response.statusCode == 401) unawaited(auth.refused(used));
+    return response;
+  }
 
   // ~400s rolling window for the live chart (empirically ~0.1057s/sample,
   // see _chartSampleIntervalSeconds in temperature_tile.dart).
@@ -213,6 +233,17 @@ class MeticulousSocketService extends ChangeNotifier
     if (blocked && _lastStatusAt != null) _lastStatusAt = now;
     if (_lastForeground != null && foreground != _lastForeground) {
       ConnectionLog.write('app', foreground ? 'back in front' : 'background');
+      // Refused sockets do not retry. Someone may have allowed the app or
+      // switched the requirement off on the machine meanwhile.
+      if (foreground &&
+          auth.needsPairing &&
+          auth.phase != PairingPhase.waiting &&
+          connectionState != MachineConnectionState.connected) {
+        _lastTick = now;
+        _lastForeground = foreground;
+        connect();
+        return;
+      }
     }
     _lastTick = now;
     _lastForeground = foreground;
@@ -229,6 +260,8 @@ class MeticulousSocketService extends ChangeNotifier
 
   @override
   void connect() {
+    _reconnect?.cancel();
+    _socket?.io.off('packet', _onPacket);
     _socket?.dispose();
     _lastStatusAt = null;
     _staleWatch ??= Timer.periodic(
@@ -246,9 +279,16 @@ class MeticulousSocketService extends ChangeNotifier
           .setTransports(['websocket'])
           .disableAutoConnect()
           .setTimeout(8000)
+          // Read on every handshake: the library reuses its socket object,
+          // so a fixed value would stay the first one for good.
+          .setAuthFn((send) {
+            final token = _handshakeToken = auth.token;
+            send({'token': ?token});
+          })
           .build(),
     );
 
+    _socket!.io.on('packet', _onPacket);
     _socket!
       ..onConnect((_) {
         connectionState = MachineConnectionState.connected;
@@ -258,12 +298,19 @@ class MeticulousSocketService extends ChangeNotifier
         // connection has long been up.
         lastError = null;
         addressFallback?.reset();
+        auth.accepted();
         notifyListeners();
       })
       ..onDisconnect((reason) {
         connectionState = MachineConnectionState.disconnected;
         ConnectionLog.write('disconnected', '$reason');
         notifyListeners();
+        // The machine hung up (signed out, or it now requires a token).
+        // Socket.IO does not reconnect by itself after that.
+        if (reason == 'io server disconnect') {
+          _reconnect?.cancel();
+          _reconnect = Timer(const Duration(seconds: 2), connect);
+        }
       })
       ..onConnectError((err) {
         connectionState = MachineConnectionState.error;
@@ -322,6 +369,29 @@ class MeticulousSocketService extends ChangeNotifier
       ..connect();
   }
 
+  Timer? _reconnect;
+  // The token of the last handshake.
+  String? _handshakeToken;
+
+  // A refused handshake. socket_io_client 2.0.3 reports it nowhere: it emits
+  // an "error" event, which its own emit() takes for one to send to the
+  // server. Without this the app would stay on "Connecting…" for good. The
+  // packet is therefore read on the manager, before the socket gets it.
+  void _onPacket(dynamic packet) {
+    const connectError = 4;
+    if (packet is! Map || packet['type'] != connectError) return;
+    final data = packet['data'];
+    final message = data is Map ? data['message'] : data;
+    final unauthorized = message == 'unauthorized';
+    connectionState = MachineConnectionState.error;
+    lastError = unauthorized ? null : '$message';
+    ConnectionLog.write('error', 'refused: $message');
+    notifyListeners();
+    // That misdirected event waits to be sent once connected.
+    scheduleMicrotask(() => _socket?.sendBuffer.clear());
+    if (unauthorized) unawaited(auth.refused(_handshakeToken));
+  }
+
   // Loads the profile target as soon as the profile changes — and on
   // failure retries every _targetFetchRetryDelay, instead of giving up for
   // the rest of the session after a single lost request. Status events
@@ -339,12 +409,10 @@ class MeticulousSocketService extends ChangeNotifier
 
   Future<void> _fetchTargetTemperature(String profileId) async {
     try {
-      final response = await http
-          .get(
-            Uri.parse(
-              'http://$_hostname/api/v1/profile/get/${plainPathSegment(profileId)}',
-            ),
-          )
+      final uri = Uri.parse(
+        'http://$_hostname/api/v1/profile/get/${plainPathSegment(profileId)}',
+      );
+      final response = await _send((headers) => http.get(uri, headers: headers))
           .timeout(const Duration(seconds: 5));
       if (response.statusCode != 200) return;
       final json = jsonDecode(response.body) as Map<String, dynamic>;
@@ -366,8 +434,8 @@ class MeticulousSocketService extends ChangeNotifier
   // display.accentColor without dragging along the much heavier stages.
   @override
   Future<List<MachineProfile>> fetchProfiles() async {
-    final response = await http
-        .get(Uri.parse('http://$_hostname/api/v1/profile/list'))
+    final uri = Uri.parse('http://$_hostname/api/v1/profile/list');
+    final response = await _send((headers) => http.get(uri, headers: headers))
         .timeout(const Duration(seconds: 5));
     if (response.statusCode != 200) {
       throw Exception('Profile list: HTTP ${response.statusCode}');
@@ -383,12 +451,10 @@ class MeticulousSocketService extends ChangeNotifier
   // Complete profile definition for viewing (stages, variables, description).
   // Read-only access — loads/heats nothing (unlike loadProfile).
   Future<ProfileDetail> fetchProfileDetail(String id) async {
-    final response = await http
-        .get(
-          Uri.parse(
-            'http://$_hostname/api/v1/profile/get/${plainPathSegment(id)}',
-          ),
-        )
+    final uri = Uri.parse(
+      'http://$_hostname/api/v1/profile/get/${plainPathSegment(id)}',
+    );
+    final response = await _send((headers) => http.get(uri, headers: headers))
         .timeout(const Duration(seconds: 8));
     if (response.statusCode != 200) {
       throw Exception('Profile: HTTP ${response.statusCode}');
@@ -406,12 +472,10 @@ class MeticulousSocketService extends ChangeNotifier
   // without heating use hoverProfile() below instead.
   Future<bool> loadProfile(String id) async {
     try {
-      final response = await http
-          .get(
-            Uri.parse(
-              'http://$_hostname/api/v1/profile/load/${plainPathSegment(id)}',
-            ),
-          )
+      final uri = Uri.parse(
+        'http://$_hostname/api/v1/profile/load/${plainPathSegment(id)}',
+      );
+      final response = await _send((headers) => http.get(uri, headers: headers))
           .timeout(const Duration(seconds: 5));
       return response.statusCode >= 200 && response.statusCode < 300;
     } catch (_) {
@@ -465,13 +529,12 @@ class MeticulousSocketService extends ChangeNotifier
   @override
   Future<ProfileSaveResult> deleteProfile(String id) async {
     try {
-      final response = await http
-          .delete(
-            Uri.parse(
-              'http://$_hostname/api/v1/profile/delete/${plainPathSegment(id)}',
-            ),
-          )
-          .timeout(const Duration(seconds: 15));
+      final uri = Uri.parse(
+        'http://$_hostname/api/v1/profile/delete/${plainPathSegment(id)}',
+      );
+      final response = await _send(
+        (headers) => http.delete(uri, headers: headers),
+      ).timeout(const Duration(seconds: 15));
       if ((response.statusCode >= 200 && response.statusCode < 300) ||
           response.statusCode == 404) {
         return ProfileSaveResult.ok(id);
@@ -493,13 +556,14 @@ class MeticulousSocketService extends ChangeNotifier
   @override
   Future<ProfileSaveResult> reorderProfiles(List<String> ids) async {
     try {
-      final response = await http
-          .post(
-            Uri.parse('http://$_hostname/api/v1/settings'),
-            headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode({'profile_order': ids}),
-          )
-          .timeout(const Duration(seconds: 15));
+      final uri = Uri.parse('http://$_hostname/api/v1/settings');
+      final response = await _send(
+        (headers) => http.post(
+          uri,
+          headers: {...headers, 'Content-Type': 'application/json'},
+          body: jsonEncode({'profile_order': ids}),
+        ),
+      ).timeout(const Duration(seconds: 15));
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return const ProfileSaveResult.ok(null);
       }
@@ -513,13 +577,14 @@ class MeticulousSocketService extends ChangeNotifier
     Map<String, dynamic> profile,
   ) async {
     try {
-      final response = await http
-          .post(
-            Uri.parse('http://$_hostname/api/v1/profile/save'),
-            headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode(profile),
-          )
-          .timeout(const Duration(seconds: 15));
+      final uri = Uri.parse('http://$_hostname/api/v1/profile/save');
+      final response = await _send(
+        (headers) => http.post(
+          uri,
+          headers: {...headers, 'Content-Type': 'application/json'},
+          body: jsonEncode(profile),
+        ),
+      ).timeout(const Duration(seconds: 15));
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return (ok: true, error: null);
       }
@@ -571,9 +636,11 @@ class MeticulousSocketService extends ChangeNotifier
     String took() => '${DateTime.now().difference(started).inMilliseconds} ms';
     try {
       final uri = Uri.parse('http://$_hostname/api/v1/action/$action');
-      final response = _getActions.contains(action)
-          ? await http.get(uri).timeout(const Duration(seconds: 5))
-          : await http.post(uri).timeout(const Duration(seconds: 5));
+      final response = await _send(
+        (headers) => _getActions.contains(action)
+            ? http.get(uri, headers: headers)
+            : http.post(uri, headers: headers),
+      ).timeout(const Duration(seconds: 5));
       final ok = response.statusCode >= 200 && response.statusCode < 300;
       ConnectionLog.write(
         'action',
@@ -615,10 +682,12 @@ class MeticulousSocketService extends ChangeNotifier
   void updateHostname(String newHostname) {
     if (newHostname == _hostname) return;
     _hostname = newHostname;
+    auth.machineChanged();
     connect();
   }
 
   void disconnectSocket() {
+    _reconnect?.cancel();
     _socket?.dispose();
     _socket = null;
     connectionState = MachineConnectionState.disconnected;
@@ -717,6 +786,11 @@ class MeticulousSocketService extends ChangeNotifier
   @override
   void dispose() {
     _staleWatch?.cancel();
+    _reconnect?.cancel();
+    auth
+      ..removeListener(notifyListeners)
+      ..dispose();
+    _socket?.io.off('packet', _onPacket);
     _socket?.dispose();
     unawaited(_profileChanges.close());
     super.dispose();

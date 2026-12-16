@@ -34,6 +34,7 @@ class MachineConnectionCard extends StatefulWidget {
     required this.onSave,
     required this.manualHint,
     this.discovery,
+    this.pairing,
   });
 
   // Provides badge, brand color and name — the same as in the history.
@@ -51,6 +52,9 @@ class MachineConnectionCard extends StatefulWidget {
   final VoidCallback onSave;
   final String manualHint;
   final MachineDiscovery? discovery;
+
+  // Shown while the machine does not let the app in yet.
+  final Widget? pairing;
 
   @override
   State<MachineConnectionCard> createState() => _MachineConnectionCardState();
@@ -92,6 +96,10 @@ class _MachineConnectionCardState extends State<MachineConnectionCard> {
       : '$stateLabel · ${widget.activeAddress}';
 
   (Color, String) _status(BuildContext context) => switch (widget.state) {
+    MachineConnectionState.error when widget.pairing != null => (
+      context.colors.danger,
+      'Not paired',
+    ),
     MachineConnectionState.connected => (context.colors.success, 'Connected'),
     MachineConnectionState.connecting => (
       context.colors.sensorMid,
@@ -177,6 +185,10 @@ class _MachineConnectionCardState extends State<MachineConnectionCard> {
               ),
             ],
           ),
+          if (widget.pairing case final pairing?) ...[
+            Divider(height: 24, color: colors.divider),
+            pairing,
+          ],
           Divider(height: 24, color: colors.divider),
           DiscoverySection(
             serviceType: widget.serviceType,

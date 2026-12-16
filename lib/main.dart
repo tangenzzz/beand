@@ -38,6 +38,7 @@ import 'services/gear_store.dart';
 import 'services/grinder_store.dart';
 import 'services/water_store.dart';
 import 'services/brew_recipe_store.dart';
+import 'services/meticulous_auth.dart';
 import 'services/meticulous_dial_brews.dart';
 import 'services/meticulous_pourover_profiles.dart';
 import 'services/heating_estimator.dart';
@@ -116,7 +117,13 @@ Future<void> main() async {
   }
   // One discovery for both machines (each queries its own service type).
   final discovery = BonsoirMachineDiscovery();
-  final socketService = MeticulousSocketService(hostname: hostname);
+  // The token of a paired Meticulous, needed for the first handshake.
+  final meticulousAuth = MeticulousAuth(store: SecureMeticulousTokenStore());
+  await meticulousAuth.load();
+  final socketService = MeticulousSocketService(
+    hostname: hostname,
+    auth: meticulousAuth,
+  );
   // If the stored address does not answer, the service quietly tries the
   // last seen IP and then searches the network (see
   // MachineAddressFallback); whatever it finds is saved right away so the
@@ -290,6 +297,7 @@ Future<void> main() async {
   // The Meticulous' own Pour Over profiles (used with its built-in scale).
   recipeStore.machineSource = MeticulousPourOverProfiles(
     host: () => socketService.hostname,
+    client: MeticulousHttpClient(meticulousAuth),
     photoDir: () => Directory(p.join(docs.path, BrewRecipeStore.photoFolder)),
   );
   late final PourOverBrewService pourOver;
@@ -329,7 +337,10 @@ Future<void> main() async {
           database: database,
         )
         // Brews made on the Meticulous' dial (Machine mode).
-        ..dialBrews = MeticulousDialBrews(host: () => socketService.hostname)
+        ..dialBrews = MeticulousDialBrews(
+          host: () => socketService.hostname,
+          client: MeticulousHttpClient(meticulousAuth),
+        )
         ..start();
   // A scale that goes away during a brew is not replaced by another one.
   final bluetoothScale = scale.bluetooth;

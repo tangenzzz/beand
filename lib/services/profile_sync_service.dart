@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import 'connection_log.dart';
 import '../database/database.dart';
+import 'meticulous_auth.dart';
 import 'meticulous_socket_service.dart';
 import 'meticulous_urls.dart';
 import 'profile_image_cache.dart';
@@ -24,7 +25,7 @@ class ProfileSyncService implements ProfileStore {
     required this.socket,
     required this.imageDir,
     http.Client? client,
-  }) : _client = client ?? http.Client() {
+  }) : _client = MeticulousHttpClient(socket.auth, client) {
     _images = ProfileImageCache(
       client: _client,
       imageDir: imageDir,
