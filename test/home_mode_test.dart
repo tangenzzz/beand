@@ -233,6 +233,15 @@ void main() {
     await tester.tap(find.text('None').last);
     await tester.pumpAndSettle();
     expect(sensor.selected, isNull);
+
+    // A tap outside closes the list and keeps the choice.
+    await tester.tap(find.byKey(const ValueKey('espresso-sensor')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ValueSelectList<String>), findsOneWidget);
+    await tester.tapAt(const Offset(400, 580));
+    await tester.pumpAndSettle();
+    expect(find.byType(ValueSelectList<String>), findsNothing);
+    expect(sensor.selected, isNull);
   });
 
   testWidgets('Connections → Sensors lists the known sensors', (tester) async {
