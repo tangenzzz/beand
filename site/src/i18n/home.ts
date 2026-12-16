@@ -16,7 +16,7 @@ export const home = {
       { t: 'Buttons', d: 'Made for every machine and brew mode' },
       { t: 'Hero ring', d: 'Temperature, preheat or flow, whatever matters right now' },
       { t: 'Sensors and live data', d: 'Everything this brew needs, in real time' },
-      { t: 'Supported modes', d: 'Meticulous, GaggiMate, pour-over. More coming soon' },
+      { t: 'Supported modes', d: 'Meticulous, GaggiMate, pour-over, and espresso on any machine. More coming soon' },
     ] satisfies Point[],
   },
 };

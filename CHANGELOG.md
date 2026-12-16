@@ -6,10 +6,27 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-16
+
 ### Added
+- Dial-in: settings and results per coffee and profile, shot by shot
+- Finish the bag: doses that use up a nearly empty bag, with its own switch
 - Meticulous: pairing, for firmware that requires authorization
 - Meticulous: software and firmware version, update progress
-- Finish the bag: doses that use up a nearly empty bag, with its own switch
+- Filters: stock counts down per shot and brew, "Filters low" alert
+- Pour Over Auto: step for a Melodrip / distributor
+- Statistics: bags open their bean, "Not brewed yet", counter for unlocked countries
+
+### Changed
+- Beans: used-up bags as compact rows
+- Espresso style: turbo also by pressure
+- Pre Shot: takes over the profile loaded on the machine
+- Pre Brew: a profile brings the coffee of its last pour over
+
+### Fixed
+- Deleted shots no longer count against the bag
+- Empty bag reopens when a shot moves to another bean
+- Pour Over Auto: no reaction while weighing in My Coffee Desk
 
 ## [0.9.4] - 2026-11-30
 
@@ -82,6 +99,7 @@ uses [Semantic Versioning](https://semver.org/).
 
 First public release (pre-release).
 
+[0.9.5]: https://github.com/tangenzzz/beand/releases/tag/v0.9.5
 [0.9.4]: https://github.com/tangenzzz/beand/releases/tag/v0.9.4
 [0.9.3]: https://github.com/tangenzzz/beand/releases/tag/v0.9.3
 [0.9.2]: https://github.com/tangenzzz/beand/releases/tag/v0.9.2
