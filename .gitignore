@@ -57,3 +57,4 @@ android/.kotlin/
 
 # Python bytecode
 __pycache__/
+.env

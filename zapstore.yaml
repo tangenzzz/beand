@@ -1,0 +1,39 @@
+repository: https://github.com/tangenzzz/beand
+match: 'arm64\.apk$'
+
+name: bean'd
+summary: "Track espresso on any machine and pour-overs: live curves, beans and history."
+description: |
+  bean'd is a coffee journal for people who dial in.
+
+  Connect your espresso machine and follow each shot live: pressure, flow, weight and temperature. Then keep it in your history with the bean, grind, dose, rating and tasting notes. Shots you pull with the machine alone are imported automatically. No smart machine? Track your shots on any espresso machine.
+
+  - **Sync over Nostr:** shots, beans and gear on all your devices, end-to-end encrypted, through public Nostr relays or your own. No account needed. Local backups included.
+  - **Espresso:** works with Meticulous and GaggiMate machines. Start, preheat and pick profiles from the app, view and create profiles.
+  - **Any espresso machine:** start and stop the shot in the app. A Bluetooth scale adds weight and flow, a pressure sensor (Pressensor, Bookoo Espresso Monitor) the pressure curve.
+  - **Pour over:** guided recipes with Bluetooth scales (Acaia, Decent / Half Decent) and a live flow gauge.
+  - **Beans:** your shelf with roast date, freshness by roast level, photos and a new-bag button for coffees you buy again.
+  - **History:** every shot with its curve, filters, compare two shots, add shots by hand or from a shot file (GaggiMate, Meticulous, Decent, visualizer.coffee).
+  - **Dial-in:** settings and results per coffee and profile, shot by shot.
+  - **Finish the bag:** doses that use up the last grams.
+  - **Coffee desk:** grinders with their scale and zero point, water recipes, brew chains.
+  - Optional AI shot analysis with your own API key. It is off by default, and bean'd asks before anything is sent.
+
+  No tracking, no ads. bean'd is open source (GPL-3.0).
+
+  bean'd is an independent project and is not affiliated with the machine or scale makers it supports.
+license: GPL-3.0-only
+website: https://beand.app
+tags: [coffee, espresso, food-and-drink]
+
+# Local files under private/ (gitignored): publish from this checkout.
+icon: ./private/store-assets/play/icon-512.png
+images:
+  - ./private/store-assets/play/screenshots/1-live-shot.png
+  - ./private/store-assets/play/screenshots/2-shot-detail.png
+  - ./private/store-assets/play/screenshots/3-beans.png
+  - ./private/store-assets/play/screenshots/4-bean-detail.png
+  - ./private/store-assets/play/screenshots/5-history.png
+release_notes: ./CHANGELOG.md
+
+metadata_sources: []
